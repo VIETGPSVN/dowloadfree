@@ -6,10 +6,21 @@
 <h1>{{ p.h1 }}</h1>
 <p class="sub">{{ p.intro }}</p>
 
+<ul class="chips">
+  <li>MP4 · MP3</li>
+  <li>iPhone · Android · PC</li>
+  <li>Miễn phí, không cần cài app</li>
+  <li>Tự xoá file sau 15 phút</li>
+</ul>
+
 <div class="card">
   <!-- Bước 1: dán link và phân tích -->
   <section id="step1">
-    <input id="url" type="url" placeholder="{{ p.placeholder }}" autocomplete="off">
+    <div class="inrow">
+      <input id="url" type="url" placeholder="{{ p.placeholder }}" autocomplete="off">
+      <button type="button" class="mini" id="paste">Dán</button>
+      <button type="button" class="mini" id="clear">Xoá</button>
+    </div>
     <label class="agree">
       <input id="agree" type="checkbox">
       <span>Tôi cam kết chỉ tải nội dung của chính mình hoặc nội dung tôi được phép sử dụng, và đã đọc <a href="/dieu-khoan" target="_blank">Điều khoản sử dụng</a>.</span>
@@ -39,23 +50,32 @@
   <div id="result"></div>
 </div>
 
-<p class="sub" style="margin-top:12px;font-size:.9rem">
+<p class="note">
   Giới hạn: tối đa {{ max_min }} phút, {{ max_mb }} MB mỗi lần. Chỉ tải được nội dung công khai.
+  Không đóng tab trong lúc đang xử lý.
 </p>
 
-<h2>Cách tải {{ 'video, ảnh' if key == 'all' else p.name }}</h2>
+<h2>Cách tải {{ p.howto }}</h2>
 <ol>
   <li>Mở bài đăng cần tải, bấm <b>Chia sẻ</b> rồi <b>Sao chép liên kết</b>.</li>
-  <li>Dán link vào ô phía trên, tick ô cam kết, hoàn thành xác minh rồi bấm <b>Phân tích link</b>.</li>
+  <li>Bấm <b>Dán</b> (hoặc dán link vào ô), tick ô cam kết{% if ts_site_key %}, hoàn thành xác minh{% endif %} rồi bấm <b>Phân tích link</b>.</li>
   <li>Xem trước nội dung, chọn chất lượng và bấm <b>Tải xuống</b>.</li>
 </ol>
+<p>Cần hướng dẫn chi tiết hơn? Xem trang <a href="/huong-dan">Hướng dẫn</a>.</p>
 
 <h2>Câu hỏi thường gặp</h2>
 <details><summary>Dịch vụ này có miễn phí không?</summary>
   <p>Có, bạn không cần tạo tài khoản hay cài phần mềm.</p></details>
+<details><summary>Video tải về được lưu ở đâu? Làm sao để thấy trong Thư viện/Ảnh?</summary>
+  <p><b>Android:</b> file nằm trong thư mục <b>Tải xuống (Download)</b>, bạn mở ứng dụng Tệp để tìm, nhiều máy cũng hiện ở album "Download" trong Thư viện.</p>
+  <p><b>iPhone:</b> Safari lưu file vào ứng dụng <b>Tệp → Tải xuống</b>. Mở file, bấm nút chia sẻ rồi chọn <b>Lưu video</b> để đưa vào Ảnh.</p></details>
+<details><summary>Đăng video lên TikTok báo "Không thể giải mã"?</summary>
+  <p>Một số video dùng mã hoá mới hoặc 60 khung hình/giây mà TikTok trên máy bạn không giải mã được, dù Thư viện vẫn phát bình thường. Cách nhanh nhất là mở video bằng CapCut và xuất lại 1080p, 30 fps rồi đăng.</p></details>
 <details><summary>Tại sao link của tôi không tải được?</summary>
   <p>Thường do bài đăng ở chế độ riêng tư, đã bị xoá, yêu cầu đăng nhập, quá dài hoặc quá nặng so với giới hạn. Chúng tôi chỉ hỗ trợ nội dung công khai.</p></details>
-<details><summary>File được lưu ở đâu?</summary>
+<details><summary>Có tải được video riêng tư không?</summary>
+  <p>Không. {{ SITE_NAME }} chỉ hỗ trợ nội dung công khai và không yêu cầu bạn đăng nhập hay cung cấp tài khoản.</p></details>
+<details><summary>File có bị lưu trên máy chủ không?</summary>
   <p>Chúng tôi không lưu trữ nội dung. File chỉ tồn tại tạm thời để bạn tải về và tự động bị xoá sau 15 phút.</p></details>
 <details><summary>Tôi có được đăng lại nội dung đã tải không?</summary>
   <p>Chỉ khi bạn là chủ sở hữu hoặc được chủ sở hữu cho phép. Xem thêm <a href="/dieu-khoan">Điều khoản sử dụng</a>. Nếu bạn là chủ sở hữu và muốn chặn nội dung của mình, hãy dùng trang <a href="/go-noi-dung">Yêu cầu gỡ nội dung</a>.</p></details>
@@ -68,6 +88,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const PLATFORM = "{{ key }}";
+const PREFER = "{{ prefer }}";
 const USE_TS = {{ 'true' if ts_site_key else 'false' }};
 let analysisId = null;
 
@@ -84,6 +105,17 @@ function resetAll() {
   $("result").textContent = ""; msg("");
   $("url").value = ""; $("start").disabled = false;
 }
+
+$("paste").onclick = async () => {
+  try {
+    const t = (await navigator.clipboard.readText() || "").trim();
+    if (t) { $("url").value = t; msg(""); }
+    else msg("Bộ nhớ tạm đang trống, hãy sao chép link trước.", "err");
+  } catch (e) {
+    msg("Trình duyệt không cho dán tự động. Hãy nhấn giữ vào ô và chọn Dán.", "err");
+  }
+};
+$("clear").onclick = () => { $("url").value = ""; $("url").focus(); };
 
 $("analyze").onclick = async () => {
   const url = $("url").value.trim();
@@ -133,13 +165,17 @@ function showPreview(j) {
     l.appendChild(r); l.appendChild(document.createTextNode(o.label));
     box.appendChild(l);
   });
+  if (PREFER === "audio") {
+    const a = box.querySelector("input[value=audio]");
+    if (a) a.checked = true;
+  }
 }
 
 $("start").onclick = async () => {
   const sel = document.querySelector("input[name=choice]:checked");
   if (!sel || !analysisId) return;
   $("start").disabled = true; $("result").textContent = "";
-  msg("Đang xử lý, vui lòng chờ...", "info");
+  msg("Đang xử lý, vui lòng không đóng tab này...", "info");
   try {
     const r = await fetch("/api/start", {
       method: "POST",
@@ -159,7 +195,7 @@ async function poll(id) {
     const r = await fetch("/api/status/" + id);
     const j = await r.json();
     if (j.status === "done") {
-      msg("Xong! File sẽ tự xoá sau 15 phút.", "ok");
+      msg("Xong! Bấm nút bên dưới để lưu về máy. File sẽ tự xoá sau 15 phút.", "ok");
       const a = document.createElement("a");
       a.className = "btn"; a.style.marginTop = "12px";
       a.href = "/api/file/" + id;
@@ -170,7 +206,7 @@ async function poll(id) {
       msg(j.message || "Không tải được.", "err");
       $("start").disabled = false;
     } else {
-      msg(j.status === "queued" ? "Đang xếp hàng..." : "Đang tải...", "info");
+      msg((j.status === "queued" ? "Đang xếp hàng..." : "Đang tải...") + " Vui lòng không đóng tab này.", "info");
       setTimeout(() => poll(id), 1500);
     }
   } catch (e) {

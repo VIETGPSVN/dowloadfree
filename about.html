@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Giới thiệu | {{ SITE_NAME }}{% endblock %}
+{% block desc %}{{ SITE_NAME }} là công cụ miễn phí giúp lưu video, ảnh công khai từ Facebook, Instagram, TikTok về máy.{% endblock %}
+{% block content %}
+<article class="legal">
+<h1>Giới thiệu {{ SITE_NAME }}</h1>
+<p class="sub">Công cụ lưu video, ảnh công khai từ Facebook, Instagram, TikTok.</p>
+
+<p>{{ SITE_NAME }} giúp bạn lưu về máy các video và ảnh công khai từ mạng xã hội để xem lại, làm tư liệu cá nhân hoặc dùng lại nội dung của chính bạn. Bạn chỉ cần dán link, xem trước nội dung, chọn chất lượng rồi tải về, không cần tạo tài khoản hay cài ứng dụng.</p>
+
+<h2>Nguyên tắc của chúng tôi</h2>
+<ul>
+  <li><b>Chỉ nội dung công khai.</b> Chúng tôi không hỗ trợ tải nội dung riêng tư và không yêu cầu bạn đăng nhập hay cung cấp tài khoản.</li>
+  <li><b>Không lưu trữ nội dung.</b> File chỉ tồn tại tạm thời để bạn tải về và tự động bị xoá sau khoảng 15 phút.</li>
+  <li><b>Tôn trọng quyền tác giả.</b> Chủ sở hữu có thể yêu cầu chặn nội dung của mình tại trang <a href="/go-noi-dung">Yêu cầu gỡ nội dung</a>.</li>
+  <li><b>Độc lập.</b> {{ SITE_NAME }} không liên kết, không được tài trợ hay chứng thực bởi Facebook, Instagram, TikTok, Meta hay ByteDance.</li>
+</ul>
+
+<h2>Bạn có thể làm gì ở đây</h2>
+<ul>
+  <li>Tải video <a href="/tai-video-facebook">Facebook</a>, <a href="/tai-video-instagram">Instagram</a>, <a href="/tai-video-tiktok">TikTok</a>.</li>
+  <li>Lưu <a href="/tai-reels-facebook">Reels Facebook</a> và <a href="/tai-reels-instagram">Reels Instagram</a>.</li>
+  <li>Lấy âm thanh MP3 từ <a href="/facebook-sang-mp3">Facebook</a> hoặc <a href="/tiktok-sang-mp3">TikTok</a>.</li>
+</ul>
+
+<h2>Trách nhiệm khi sử dụng</h2>
+<p>Bạn chỉ nên tải nội dung của chính mình hoặc nội dung bạn được phép sử dụng, và tự chịu trách nhiệm về việc sử dụng nội dung đó. Xem thêm <a href="/dieu-khoan">Điều khoản sử dụng</a> và <a href="/chinh-sach-rieng-tu">Chính sách riêng tư</a>.</p>
+
+<h2>Liên hệ</h2>
+<p>Góp ý, báo lỗi hoặc hợp tác: <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>. Xem thêm trang <a href="/lien-he">Liên hệ</a>.</p>
+</article>
+{% endblock %}

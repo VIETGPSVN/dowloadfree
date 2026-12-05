@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Hướng dẫn tải video Facebook, Instagram, TikTok | {{ SITE_NAME }}{% endblock %}
+{% block desc %}Hướng dẫn lấy link, tải video về điện thoại, lưu vào Thư viện và xử lý các lỗi thường gặp khi dùng {{ SITE_NAME }}.{% endblock %}
+{% block content %}
+<article class="legal">
+<h1>Hướng dẫn sử dụng</h1>
+<p class="sub">Từ lúc lấy link đến lúc video nằm trong điện thoại của bạn.</p>
+
+<h2>1. Cách lấy link bài đăng</h2>
+<h3>Facebook</h3>
+<p>Mở video hoặc Reels, bấm <b>Chia sẻ</b>, chọn <b>Sao chép liên kết</b>.</p>
+<h3>Instagram</h3>
+<p>Mở bài viết hoặc Reels, bấm biểu tượng <b>máy bay giấy</b> (chia sẻ), chọn <b>Sao chép liên kết</b>.</p>
+<h3>TikTok</h3>
+<p>Mở video, bấm nút <b>Chia sẻ</b> (mũi tên), chọn <b>Sao chép liên kết</b>.</p>
+<h3>Trên máy tính</h3>
+<p>Mở bài đăng trong trình duyệt và sao chép địa chỉ trên thanh địa chỉ.</p>
+<p>Lưu ý: bài đăng phải ở chế độ <b>công khai</b>.</p>
+
+<h2>2. Cách tải</h2>
+<ol>
+  <li>Vào trang <a href="/">{{ SITE_NAME }}</a> (hoặc trang riêng cho <a href="/tai-video-facebook">Facebook</a>, <a href="/tai-video-instagram">Instagram</a>, <a href="/tai-video-tiktok">TikTok</a>).</li>
+  <li>Bấm <b>Dán</b> hoặc dán link vào ô, tick ô cam kết rồi bấm <b>Phân tích link</b>.</li>
+  <li>Kiểm tra ảnh đại diện và tiêu đề, chọn chất lượng (hoặc MP3 nếu chỉ cần âm thanh).</li>
+  <li>Bấm <b>Tải xuống</b>, chờ xử lý (không đóng tab), rồi bấm nút <b>Tải về</b> hiện ra.</li>
+</ol>
+
+<h2>3. Lưu video vào Thư viện / Ảnh</h2>
+<h3>Android</h3>
+<p>File nằm trong thư mục <b>Tải xuống (Download)</b>. Mở ứng dụng <b>Tệp</b> để tìm, hoặc xem album "Download" trong Thư viện. Nếu Thư viện chưa hiện, hãy mở file từ ứng dụng Tệp một lần.</p>
+<h3>iPhone</h3>
+<p>Safari lưu file vào ứng dụng <b>Tệp → Tải xuống</b>. Mở file, bấm nút chia sẻ, chọn <b>Lưu video</b> để đưa vào Ảnh.</p>
+
+<h2>4. Xử lý lỗi thường gặp</h2>
+<h3>"Link không hợp lệ"</h3>
+<p>Link phải là link bài đăng của đúng nền tảng (Facebook, Instagram hoặc TikTok). Mỗi trang riêng chỉ nhận link của nền tảng đó.</p>
+<h3>"Không phân tích được link này"</h3>
+<p>Bài đăng có thể ở chế độ riêng tư, đã bị xoá, cần đăng nhập, hoặc nền tảng đang tạm chặn. Hãy kiểm tra bằng cách mở link trong cửa sổ ẩn danh. Nếu không xem được ở đó thì cũng không tải được ở đây.</p>
+<h3>"Video dài quá giới hạn"</h3>
+<p>Hệ thống giới hạn thời lượng và dung lượng mỗi lần tải, thông tin hiển thị ở cuối trang công cụ.</p>
+<h3>"Hệ thống đang bận"</h3>
+<p>Có nhiều người dùng cùng lúc. Hãy chờ vài phút rồi thử lại.</p>
+<h3>Trang tải chậm ở lần đầu</h3>
+<p>Nếu lâu không có ai truy cập, máy chủ cần khoảng một phút để khởi động lại. Chờ một chút rồi tải lại trang.</p>
+<h3>Đăng lên TikTok báo "Không thể giải mã"</h3>
+<p>Thư viện của điện thoại phát được nhưng TikTok không đọc được, thường vì video dùng mã hoá mới hoặc 60 khung hình/giây. Mở video bằng CapCut và xuất lại 1080p, 30 fps.</p>
+
+<h2>Cần thêm trợ giúp?</h2>
+<p>Gửi email kèm link (công khai) và nội dung thông báo lỗi đến <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>.</p>
+</article>
+{% endblock %}

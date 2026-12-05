@@ -27,7 +27,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request, sen
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__, template_folder=".")
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)  # lấy IP thật khi chạy sau Nginx/Cloudflare
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # lấy IP thật khi chạy sau Nginx/Cloudflare
 
 # ---------------- Cấu hình ----------------
 BASE = Path(os.environ.get("DL_DIR", "/tmp/dl_jobs"))
@@ -94,7 +94,51 @@ PLATFORMS = {
     },
 }
 
-LEGAL_PATHS = ["/dieu-khoan", "/chinh-sach-rieng-tu", "/lien-he", "/go-noi-dung"]
+for _k, _v in {
+    "all": "video, ảnh",
+    "facebook": "video Facebook",
+    "instagram": "video, ảnh Instagram",
+    "tiktok": "video TikTok",
+}.items():
+    PLATFORMS[_k]["howto"] = _v
+
+# Các trang công cụ con (hiện ở chân trang, giúp lên Google theo từ khoá cụ thể)
+TOOL_PAGES = {
+    "fb-reels": {
+        "slug": "/tai-reels-facebook", "name": "Tải Reels Facebook", "platform": "facebook", "prefer": "video",
+        "h1": "Tải Reels Facebook",
+        "placeholder": "Dán link Reels Facebook (facebook.com/reel/...)",
+        "intro": "Lưu Reels Facebook công khai về máy dạng MP4. Dán link, xem trước và chọn chất lượng.",
+        "meta": "Tải Reels Facebook công khai miễn phí về điện thoại, máy tính. Dán link, chọn chất lượng, tải MP4.",
+        "howto": "Reels Facebook",
+    },
+    "fb-mp3": {
+        "slug": "/facebook-sang-mp3", "name": "Facebook sang MP3", "platform": "facebook", "prefer": "audio",
+        "h1": "Tải âm thanh Facebook sang MP3",
+        "placeholder": "Dán link video Facebook để lấy âm thanh MP3",
+        "intro": "Chỉ lấy phần âm thanh của video Facebook công khai và lưu thành file MP3.",
+        "meta": "Chuyển video Facebook sang MP3 miễn phí. Dán link video công khai, chọn MP3 và tải về.",
+        "howto": "âm thanh MP3 từ Facebook",
+    },
+    "tt-mp3": {
+        "slug": "/tiktok-sang-mp3", "name": "TikTok sang MP3", "platform": "tiktok", "prefer": "audio",
+        "h1": "Tải âm thanh TikTok sang MP3",
+        "placeholder": "Dán link video TikTok để lấy âm thanh MP3",
+        "intro": "Chỉ lấy phần âm thanh của video TikTok công khai và lưu thành file MP3.",
+        "meta": "Chuyển video TikTok sang MP3 miễn phí. Dán link video công khai, chọn MP3 và tải về.",
+        "howto": "âm thanh MP3 từ TikTok",
+    },
+    "ig-reels": {
+        "slug": "/tai-reels-instagram", "name": "Tải Reels Instagram", "platform": "instagram", "prefer": "video",
+        "h1": "Tải Reels Instagram",
+        "placeholder": "Dán link Reels Instagram (instagram.com/reel/...)",
+        "intro": "Lưu Reels Instagram công khai về máy dạng MP4. Dán link, xem trước và chọn chất lượng.",
+        "meta": "Tải Reels Instagram công khai miễn phí về điện thoại, máy tính. Dán link, chọn chất lượng, tải MP4.",
+        "howto": "Reels Instagram",
+    },
+}
+
+LEGAL_PATHS = ["/gioi-thieu", "/huong-dan", "/dieu-khoan", "/chinh-sach-rieng-tu", "/lien-he", "/go-noi-dung"]
 
 jobs = {}      # job_id -> thông tin tác vụ tải
 analyses = {}  # analysis_id -> kết quả phân tích
@@ -458,6 +502,7 @@ def inject_globals():
         "SITE_NAME": SITE_NAME,
         "CONTACT_EMAIL": CONTACT_EMAIL,
         "PLATFORMS": PLATFORMS,
+        "TOOL_PAGES": TOOL_PAGES,
         "LEGAL_UPDATED": LEGAL_UPDATED,
     }
 
@@ -469,6 +514,7 @@ def make_page(key):
             key=key,
             active=key,
             p=PLATFORMS[key],
+            prefer="video",
             ts_site_key=TURNSTILE_SITE_KEY,
             max_mb=MAX_MB,
             max_min=MAX_DURATION // 60,
@@ -480,6 +526,38 @@ def make_page(key):
 
 for _k, _p in PLATFORMS.items():
     app.add_url_rule(_p["slug"], endpoint=f"page_{_k}", view_func=make_page(_k))
+
+
+def make_tool_page(tkey):
+    def view():
+        t = TOOL_PAGES[tkey]
+        return render_template(
+            "downloader.html",
+            key=t["platform"],
+            active=t["platform"],
+            p=t,
+            prefer=t["prefer"],
+            ts_site_key=TURNSTILE_SITE_KEY,
+            max_mb=MAX_MB,
+            max_min=MAX_DURATION // 60,
+        )
+
+    view.__name__ = f"tool_{tkey}"
+    return view
+
+
+for _k, _t in TOOL_PAGES.items():
+    app.add_url_rule(_t["slug"], endpoint=f"tool_{_k}", view_func=make_tool_page(_k))
+
+
+@app.get("/gioi-thieu")
+def about():
+    return render_template("about.html", active=None)
+
+
+@app.get("/huong-dan")
+def guide():
+    return render_template("guide.html", active=None)
 
 
 @app.get("/dieu-khoan")
@@ -510,7 +588,7 @@ def robots():
 
 @app.get("/sitemap.xml")
 def sitemap():
-    paths = [p["slug"] for p in PLATFORMS.values()] + LEGAL_PATHS
+    paths = [p["slug"] for p in PLATFORMS.values()] + [t["slug"] for t in TOOL_PAGES.values()] + LEGAL_PATHS
     root = request.url_root.rstrip("/")
     items = "".join(f"<url><loc>{root}{p}</loc></url>" for p in paths)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
