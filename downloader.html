@@ -1,84 +1,147 @@
 {% extends "base.html" %}
 {% block title %}{{ p.h1 }} miễn phí | {{ SITE_NAME }}{% endblock %}
 {% block desc %}{{ p.meta }}{% endblock %}
+{% block wrapclass %}{% endblock %}
+
+{% block hero %}
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>{{ p.h1 }}</h1>
+      <p class="lead">{{ p.intro }}</p>
+
+      <div class="tool">
+        <div class="inrow">
+          <input id="url" type="url" placeholder="{{ p.placeholder }}" autocomplete="off" aria-label="Link bài đăng">
+          <button type="button" class="mini" id="paste">Dán</button>
+          <button type="button" class="mini" id="clear">Xoá</button>
+        </div>
+        <div class="fmt" role="radiogroup" aria-label="Chọn bản tải">
+          <label><input type="radio" name="mode" value="best"{% if prefer != 'audio' %} checked{% endif %}><span>Video tốt nhất</span></label>
+          <label><input type="radio" name="mode" value="720"><span>Video nhẹ 720p</span></label>
+          <label><input type="radio" name="mode" value="audio"{% if prefer == 'audio' %} checked{% endif %}><span>Chỉ MP3</span></label>
+        </div>
+        <label class="agree">
+          <input id="agree" type="checkbox">
+          <span>Tôi cam kết chỉ tải nội dung của chính mình hoặc nội dung tôi được phép sử dụng, và đã đọc <a href="/dieu-khoan" target="_blank">Điều khoản sử dụng</a>.</span>
+        </label>
+        {% if ts_site_key %}
+        <div class="cf-turnstile" data-sitekey="{{ ts_site_key }}"></div>
+        <div style="height:14px"></div>
+        {% endif %}
+        <button id="go">Tải xuống</button>
+
+        <div class="preview" id="preview" hidden>
+          <img id="thumb" alt="" hidden>
+          <div>
+            <div class="t" id="title"></div>
+            <div class="m" id="meta"></div>
+          </div>
+        </div>
+        <div id="msg" class="info" role="status"></div>
+        <div id="result"></div>
+        <button id="again" class="ghost" hidden>Tải link khác</button>
+      </div>
+
+      <ul class="trust">
+        <li>Miễn phí, không cần tài khoản</li>
+        <li>Lưu thành MP4 chuẩn, dễ đăng lên TikTok, Facebook, Instagram</li>
+        <li>Dùng được trên iPhone, Android và máy tính</li>
+      </ul>
+      <p class="limits">Tối đa {{ max_min }} phút và {{ max_mb }} MB mỗi lần. Chỉ tải được nội dung công khai. Đừng đóng tab trong lúc đang xử lý.</p>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 260 460" role="img" focusable="false">
+        <rect x="20" y="10" width="220" height="440" rx="34" fill="#0b1030"/>
+        <rect x="30" y="22" width="200" height="416" rx="26" fill="#f5f6fb"/>
+        <rect x="100" y="30" width="60" height="8" rx="4" fill="#0b1030"/>
+        <rect x="44" y="60" width="172" height="230" rx="16" fill="#dfe3ff"/>
+        <path d="M44 250 L100 200 L140 236 L172 212 L216 250 L216 274 Q216 290 200 290 L60 290 Q44 290 44 274 Z" fill="#b9c2ff"/>
+        <circle cx="130" cy="160" r="30" fill="#2b3fff"/>
+        <path d="M121 143 L149 160 L121 177 Z" fill="#fff"/>
+        <rect x="44" y="306" width="140" height="10" rx="5" fill="#12172b"/>
+        <rect x="44" y="326" width="96" height="8" rx="4" fill="#9aa2c9"/>
+        <rect x="44" y="356" width="172" height="10" rx="5" fill="#dde1f2"/>
+        <rect class="bar" x="44" y="356" width="172" height="10" rx="5" fill="#2b3fff"/>
+        <g class="done">
+          <rect x="44" y="388" width="124" height="32" rx="16" fill="#ffe14d"/>
+          <path d="M58 404 l6 6 11 -12" stroke="#12172b" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="84" y="409" font-size="14" font-weight="700" fill="#12172b" font-family="Segoe UI, system-ui, sans-serif">Đã lưu</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+{% if request.path == '/' %}
+<section class="band">
+  <div class="wrap">
+    <h2>Chọn nơi bạn muốn lưu video</h2>
+    <div class="plats">
+      <a class="plat" style="--c:#1877f2" href="/tai-video-facebook">
+        <b>Facebook</b><span>Video và Reels Facebook công khai.</span><u>Mở trang Facebook</u>
+      </a>
+      <a class="plat" style="--c:#e1306c" href="/tai-video-instagram">
+        <b>Instagram</b><span>Video, Reels và ảnh Instagram công khai.</span><u>Mở trang Instagram</u>
+      </a>
+      <a class="plat" style="--c:#00b5ad" href="/tai-video-tiktok">
+        <b>TikTok</b><span>Video TikTok, hoặc chỉ lấy âm thanh MP3.</span><u>Mở trang TikTok</u>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
 
 {% block content %}
-<h1>{{ p.h1 }}</h1>
-<p class="sub">{{ p.intro }}</p>
+<section class="sec">
+  <h2>Hai bước để lưu {{ p.howto }}</h2>
+  <ol class="steps">
+    <li><b>Sao chép link</b><p>Trong ứng dụng hoặc trình duyệt, mở bài đăng, bấm Chia sẻ rồi Sao chép liên kết.</p></li>
+    <li><b>Dán và bấm Tải xuống</b><p>Bấm Dán, tick ô cam kết rồi bấm Tải xuống. File tự lưu về máy khi xử lý xong.</p></li>
+  </ol>
+  <p style="margin-top:20px">Cần hướng dẫn chi tiết hơn? Xem trang <a href="/huong-dan">Hướng dẫn</a>.</p>
+</section>
 
-<ul class="chips">
-  <li>MP4 · MP3</li>
-  <li>iPhone · Android · PC</li>
-  <li>Miễn phí, không cần cài app</li>
-  <li>Tự xoá file sau 15 phút</li>
-</ul>
+<section class="sec">
+  <h2>Bạn nhận được gì ở {{ SITE_NAME }}</h2>
+  <ul class="feat">
+    <li><b>Một bước, tự lưu</b><span>Dán link, bấm Tải xuống, file tự tải về máy.</span></li>
+    <li><b>Video chuẩn để đăng lại</b><span>MP4 với hình H.264 và tiếng AAC, tối đa 30 khung hình/giây. Video khác chuẩn được chuyển đổi khi cần.</span></li>
+    <li><b>Chọn bản tải</b><span>Video tốt nhất, bản nhẹ 720p, hoặc chỉ lấy âm thanh MP3.</span></li>
+    <li><b>Không cần tài khoản</b><span>Không đăng ký, không cài ứng dụng.</span></li>
+    <li><b>Không giữ video của bạn</b><span>File tạm tự xoá sau 15 phút.</span></li>
+    <li><b>Chỉ nội dung công khai</b><span>Chúng tôi không yêu cầu đăng nhập hay truy cập nội dung riêng tư.</span></li>
+  </ul>
+</section>
 
-<div class="card">
-  <!-- Bước 1: dán link và phân tích -->
-  <section id="step1">
-    <div class="inrow">
-      <input id="url" type="url" placeholder="{{ p.placeholder }}" autocomplete="off">
-      <button type="button" class="mini" id="paste">Dán</button>
-      <button type="button" class="mini" id="clear">Xoá</button>
-    </div>
-    <label class="agree">
-      <input id="agree" type="checkbox">
-      <span>Tôi cam kết chỉ tải nội dung của chính mình hoặc nội dung tôi được phép sử dụng, và đã đọc <a href="/dieu-khoan" target="_blank">Điều khoản sử dụng</a>.</span>
-    </label>
-    {% if ts_site_key %}
-    <div class="cf-turnstile" data-sitekey="{{ ts_site_key }}"></div>
-    {% endif %}
-    <div style="height:14px"></div>
-    <button id="analyze">Phân tích link</button>
-  </section>
+<section class="sec more">
+  <h2>Công cụ khác</h2>
+  {% for t in TOOL_PAGES.values() if t.slug != request.path %}<a href="{{ t.slug }}">{{ t.name }}</a>{% endfor %}
+  <a href="/huong-dan">Hướng dẫn sử dụng</a>
+</section>
 
-  <!-- Bước 2: xem trước và chọn chất lượng -->
-  <section id="step2" hidden>
-    <div class="preview">
-      <img id="thumb" alt="" hidden>
-      <div>
-        <div class="t" id="title"></div>
-        <div class="m" id="meta"></div>
-      </div>
-    </div>
-    <div class="opts" id="opts"></div>
-    <button id="start">Tải xuống</button>
-    <button id="again" class="ghost">Tải link khác</button>
-  </section>
-
-  <div id="msg" class="info" role="status"></div>
-  <div id="result"></div>
-</div>
-
-<p class="note">
-  Giới hạn: tối đa {{ max_min }} phút, {{ max_mb }} MB mỗi lần. Chỉ tải được nội dung công khai.
-  Không đóng tab trong lúc đang xử lý.
-</p>
-
-<h2>Cách tải {{ p.howto }}</h2>
-<ol>
-  <li>Mở bài đăng cần tải, bấm <b>Chia sẻ</b> rồi <b>Sao chép liên kết</b>.</li>
-  <li>Bấm <b>Dán</b> (hoặc dán link vào ô), tick ô cam kết{% if ts_site_key %}, hoàn thành xác minh{% endif %} rồi bấm <b>Phân tích link</b>.</li>
-  <li>Xem trước nội dung, chọn chất lượng và bấm <b>Tải xuống</b>.</li>
-</ol>
-<p>Cần hướng dẫn chi tiết hơn? Xem trang <a href="/huong-dan">Hướng dẫn</a>.</p>
-
-<h2>Câu hỏi thường gặp</h2>
-<details><summary>Dịch vụ này có miễn phí không?</summary>
-  <p>Có, bạn không cần tạo tài khoản hay cài phần mềm.</p></details>
-<details><summary>Video tải về được lưu ở đâu? Làm sao để thấy trong Thư viện/Ảnh?</summary>
-  <p><b>Android:</b> file nằm trong thư mục <b>Tải xuống (Download)</b>, bạn mở ứng dụng Tệp để tìm, nhiều máy cũng hiện ở album "Download" trong Thư viện.</p>
-  <p><b>iPhone:</b> Safari lưu file vào ứng dụng <b>Tệp → Tải xuống</b>. Mở file, bấm nút chia sẻ rồi chọn <b>Lưu video</b> để đưa vào Ảnh.</p></details>
-<details><summary>Đăng video lên TikTok báo "Không thể giải mã"?</summary>
-  <p>Một số video dùng mã hoá mới hoặc 60 khung hình/giây mà TikTok trên máy bạn không giải mã được, dù Thư viện vẫn phát bình thường. Cách nhanh nhất là mở video bằng CapCut và xuất lại 1080p, 30 fps rồi đăng.</p></details>
-<details><summary>Tại sao link của tôi không tải được?</summary>
-  <p>Thường do bài đăng ở chế độ riêng tư, đã bị xoá, yêu cầu đăng nhập, quá dài hoặc quá nặng so với giới hạn. Chúng tôi chỉ hỗ trợ nội dung công khai.</p></details>
-<details><summary>Có tải được video riêng tư không?</summary>
-  <p>Không. {{ SITE_NAME }} chỉ hỗ trợ nội dung công khai và không yêu cầu bạn đăng nhập hay cung cấp tài khoản.</p></details>
-<details><summary>File có bị lưu trên máy chủ không?</summary>
-  <p>Chúng tôi không lưu trữ nội dung. File chỉ tồn tại tạm thời để bạn tải về và tự động bị xoá sau 15 phút.</p></details>
-<details><summary>Tôi có được đăng lại nội dung đã tải không?</summary>
-  <p>Chỉ khi bạn là chủ sở hữu hoặc được chủ sở hữu cho phép. Xem thêm <a href="/dieu-khoan">Điều khoản sử dụng</a>. Nếu bạn là chủ sở hữu và muốn chặn nội dung của mình, hãy dùng trang <a href="/go-noi-dung">Yêu cầu gỡ nội dung</a>.</p></details>
+<section class="sec">
+  <h2>Câu hỏi thường gặp</h2>
+  <details><summary>Dịch vụ này có miễn phí không?</summary>
+    <p>Có, bạn không cần tạo tài khoản hay cài phần mềm.</p></details>
+  <details><summary>Video tải về được lưu ở đâu? Làm sao để thấy trong Thư viện hoặc Ảnh?</summary>
+    <p><b>Android:</b> file nằm trong thư mục Tải xuống (Download), bạn mở ứng dụng Tệp để tìm, nhiều máy cũng hiện ở album "Download" trong Thư viện.</p>
+    <p><b>iPhone:</b> Safari lưu file vào ứng dụng Tệp, mục Tải xuống. Mở file, bấm nút chia sẻ rồi chọn Lưu video để đưa vào Ảnh.</p></details>
+  <details><summary>Đăng video lên TikTok, Facebook, Instagram có bị báo lỗi không?</summary>
+    <p>{{ SITE_NAME }} lưu video thành MP4 chuẩn (hình H.264, tiếng AAC, tối đa 30 khung hình/giây) nên thường đăng được ngay. Nếu nền tảng vẫn báo lỗi, hãy thử chọn "Video nhẹ 720p" khi tải, hoặc mở video bằng CapCut và xuất lại 1080p, 30 fps.</p></details>
+  <details><summary>Tại sao có video phải chờ lâu hơn?</summary>
+    <p>Video đã đúng chuẩn thì lưu gần như ngay. Video dùng mã hoá khác hoặc 60 khung hình/giây cần được chuyển về chuẩn trên, mất thêm từ vài chục giây. Video quá dài sẽ được giữ nguyên bản gốc để không làm chậm hệ thống.</p></details>
+  <details><summary>Tại sao link của tôi không tải được?</summary>
+    <p>Thường do bài đăng ở chế độ riêng tư, đã bị xoá, yêu cầu đăng nhập, quá dài hoặc quá nặng so với giới hạn. Chúng tôi chỉ hỗ trợ nội dung công khai.</p></details>
+  <details><summary>Có tải được video riêng tư không?</summary>
+    <p>Không. {{ SITE_NAME }} chỉ hỗ trợ nội dung công khai và không yêu cầu bạn đăng nhập hay cung cấp tài khoản.</p></details>
+  <details><summary>File có bị lưu trên máy chủ không?</summary>
+    <p>Chúng tôi không lưu trữ nội dung. File chỉ tồn tại tạm thời để bạn tải về và tự động bị xoá sau 15 phút.</p></details>
+  <details><summary>Tôi có được đăng lại nội dung đã tải không?</summary>
+    <p>Chỉ khi bạn là chủ sở hữu hoặc được chủ sở hữu cho phép. Xem thêm <a href="/dieu-khoan">Điều khoản sử dụng</a>. Nếu bạn là chủ sở hữu và muốn chặn nội dung của mình, hãy dùng trang <a href="/go-noi-dung">Yêu cầu gỡ nội dung</a>.</p></details>
+</section>
 {% endblock %}
 
 {% block scripts %}
@@ -88,9 +151,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const PLATFORM = "{{ key }}";
-const PREFER = "{{ prefer }}";
 const USE_TS = {{ 'true' if ts_site_key else 'false' }};
-let analysisId = null;
 
 function msg(text, cls) { $("msg").className = cls || "info"; $("msg").textContent = text || ""; }
 function fmtDur(s) {
@@ -99,11 +160,11 @@ function fmtDur(s) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 function resetTs() { if (USE_TS && window.turnstile) { try { turnstile.reset(); } catch (e) {} } }
+function setBusy(b) { $("go").disabled = b; $("go").textContent = b ? "Đang xử lý..." : "Tải xuống"; }
 function resetAll() {
-  analysisId = null;
-  $("step1").hidden = false; $("step2").hidden = true;
   $("result").textContent = ""; msg("");
-  $("url").value = ""; $("start").disabled = false;
+  $("preview").hidden = true; $("again").hidden = true;
+  $("url").value = ""; setBusy(false); $("url").focus();
 }
 
 $("paste").onclick = async () => {
@@ -117,7 +178,7 @@ $("paste").onclick = async () => {
 };
 $("clear").onclick = () => { $("url").value = ""; $("url").focus(); };
 
-$("analyze").onclick = async () => {
+$("go").onclick = async () => {
   const url = $("url").value.trim();
   if (!url) return msg("Hãy dán link.", "err");
   if (!$("agree").checked) return msg("Bạn cần tick vào ô cam kết.", "err");
@@ -126,29 +187,30 @@ $("analyze").onclick = async () => {
     token = window.turnstile ? turnstile.getResponse() : "";
     if (!token) return msg("Vui lòng hoàn thành bước xác minh.", "err");
   }
-  $("analyze").disabled = true;
-  msg("Đang phân tích link...", "info");
+  const mode = document.querySelector("input[name=mode]:checked").value;
+  setBusy(true);
+  $("result").textContent = ""; $("preview").hidden = true; $("again").hidden = true;
+  msg("Đang kiểm tra link...", "info");
   try {
-    const r = await fetch("/api/analyze", {
+    const r = await fetch("/api/quick", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({url, platform: PLATFORM, agree: true, cf_token: token})
+      body: JSON.stringify({url, platform: PLATFORM, agree: true, cf_token: token, mode})
     });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Có lỗi xảy ra.");
-    analysisId = j.analysis_id;
     showPreview(j);
-    msg("");
+    msg("Đang tải video. Vui lòng không đóng tab này...", "info");
+    poll(j.job_id);
   } catch (e) {
     msg(e.message, "err");
+    setBusy(false);
   } finally {
-    $("analyze").disabled = false;
     resetTs();
   }
 };
 
 function showPreview(j) {
-  $("step1").hidden = true; $("step2").hidden = false;
   const th = $("thumb");
   if (j.thumbnail) {
     th.referrerPolicy = "no-referrer";
@@ -157,60 +219,36 @@ function showPreview(j) {
   } else { th.hidden = true; }
   $("title").textContent = j.title;
   $("meta").textContent = [j.uploader, fmtDur(j.duration)].filter(Boolean).join(" · ");
-  const box = $("opts"); box.textContent = "";
-  j.options.forEach((o, i) => {
-    const l = document.createElement("label");
-    const r = document.createElement("input");
-    r.type = "radio"; r.name = "choice"; r.value = o.id; r.checked = i === 0;
-    l.appendChild(r); l.appendChild(document.createTextNode(o.label));
-    box.appendChild(l);
-  });
-  if (PREFER === "audio") {
-    const a = box.querySelector("input[value=audio]");
-    if (a) a.checked = true;
-  }
+  $("preview").hidden = false;
 }
-
-$("start").onclick = async () => {
-  const sel = document.querySelector("input[name=choice]:checked");
-  if (!sel || !analysisId) return;
-  $("start").disabled = true; $("result").textContent = "";
-  msg("Đang xử lý, vui lòng không đóng tab này...", "info");
-  try {
-    const r = await fetch("/api/start", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({analysis_id: analysisId, choice: sel.value})
-    });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "Có lỗi xảy ra.");
-    poll(j.job_id);
-  } catch (e) {
-    msg(e.message, "err"); $("start").disabled = false;
-  }
-};
 
 async function poll(id) {
   try {
     const r = await fetch("/api/status/" + id);
     const j = await r.json();
     if (j.status === "done") {
-      msg("Xong! Bấm nút bên dưới để lưu về máy. File sẽ tự xoá sau 15 phút.", "ok");
+      const href = "/api/file/" + id;
+      msg("Xong! File đang được lưu về máy. Nếu chưa thấy, bấm nút bên dưới. File tự xoá sau 15 phút.", "ok");
       const a = document.createElement("a");
       a.className = "btn"; a.style.marginTop = "12px";
-      a.href = "/api/file/" + id;
+      a.href = href; a.setAttribute("download", j.filename || "");
       a.textContent = "Tải về: " + j.filename;
       $("result").appendChild(a);
-      $("start").disabled = false;
+      $("again").hidden = false;
+      setBusy(false);
+      window.location.href = href;
     } else if (j.status === "error") {
       msg(j.message || "Không tải được.", "err");
-      $("start").disabled = false;
+      $("again").hidden = false;
+      setBusy(false);
     } else {
-      msg((j.status === "queued" ? "Đang xếp hàng..." : "Đang tải...") + " Vui lòng không đóng tab này.", "info");
+      const t = j.stage === "convert" ? "Đang chuẩn hoá file để dễ đăng lên các nền tảng..."
+              : j.status === "queued" ? "Đang xếp hàng..." : "Đang tải video...";
+      msg(t + " Vui lòng không đóng tab này.", "info");
       setTimeout(() => poll(id), 1500);
     }
   } catch (e) {
-    msg("Mất kết nối, hãy thử lại.", "err"); $("start").disabled = false;
+    msg("Mất kết nối, hãy thử lại.", "err"); setBusy(false);
   }
 }
 

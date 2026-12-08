@@ -10,6 +10,7 @@ Cấu hình qua biến môi trường, xem file .env.example.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,10 +41,13 @@ RATE_LIMIT = int(os.environ.get("RATE_LIMIT", "10"))       # số lượt phân 
 RATE_WINDOW = int(os.environ.get("RATE_WINDOW", "600"))    # trong bao nhiêu giây
 MAX_CONCURRENT = int(os.environ.get("MAX_CONCURRENT", "2"))        # số tác vụ tải đồng thời
 MAX_ANALYZE_CONCURRENT = int(os.environ.get("MAX_ANALYZE_CONCURRENT", "2"))
-TRANSCODE = os.environ.get("TRANSCODE", "0") == "1"  # mã hoá lại video khác H.264 (rất nặng CPU)
-PREFER_H264 = os.environ.get("PREFER_H264", "0") == "1"  # ưu tiên bản H.264 khi chọn định dạng (mặc định tắt)
+NORMALIZE = os.environ.get("NORMALIZE", "1") == "1"  # chuẩn hoá video về MP4 H.264/AAC, tối đa 30 fps
+NORMALIZE_MAX_SEC = int(os.environ.get("NORMALIZE_MAX_SEC", "120"))  # video dài hơn thì bỏ qua mã hoá lại (nặng CPU)
+NORMALIZE_TIMEOUT = int(os.environ.get("NORMALIZE_TIMEOUT", "200"))  # tối đa bao lâu cho bước chuẩn hoá (giây)
+PREFER_H264 = os.environ.get("PREFER_H264", "1") == "1"  # ưu tiên bản H.264 khi chọn định dạng
 
 SITE_NAME = os.environ.get("SITE_NAME", "TaiVideo")
+SITE_SLUG = re.sub(r"[^a-z0-9]+", "", SITE_NAME.lower()) or "video"  # tiền tố tên file tải về
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "lienhe@example.com")
 LEGAL_UPDATED = os.environ.get("LEGAL_UPDATED", "25/11/2026")
 
@@ -61,8 +65,8 @@ PLATFORMS = {
         "name": "Tất cả",
         "domains": ALLOWED_DOMAINS,
         "h1": "Tải video, ảnh từ Facebook, Instagram, TikTok",
-        "placeholder": "Dán link Facebook, Instagram hoặc TikTok vào đây...",
-        "intro": "Dán link bài đăng công khai, xem trước nội dung, chọn chất lượng rồi tải về máy.",
+        "placeholder": "Dán link Facebook, Instagram, TikTok",
+        "intro": "Dán link bài đăng công khai và bấm Tải xuống. Video tự lưu về máy dạng MP4 chuẩn, dễ đăng lên các nền tảng.",
         "meta": "Công cụ tải video, ảnh từ Facebook, Instagram, TikTok miễn phí. Dán link, chọn chất lượng và tải về.",
     },
     "facebook": {
@@ -70,8 +74,8 @@ PLATFORMS = {
         "name": "Facebook",
         "domains": ("facebook.com", "fb.watch", "fb.com"),
         "h1": "Tải video Facebook",
-        "placeholder": "Dán link video, Reels Facebook (facebook.com, fb.watch)...",
-        "intro": "Tải video, Reels Facebook công khai về máy. Chọn chất lượng bạn muốn.",
+        "placeholder": "Dán link video hoặc Reels Facebook",
+        "intro": "Dán link video hoặc Reels Facebook công khai, bấm Tải xuống là file MP4 tự lưu về máy.",
         "meta": "Tải video Facebook, Reels Facebook công khai miễn phí. Dán link, chọn chất lượng, tải về.",
     },
     "instagram": {
@@ -79,7 +83,7 @@ PLATFORMS = {
         "name": "Instagram",
         "domains": ("instagram.com",),
         "h1": "Tải video, ảnh Instagram",
-        "placeholder": "Dán link bài viết, Reels Instagram (instagram.com)...",
+        "placeholder": "Dán link bài viết hoặc Reels Instagram",
         "intro": "Tải video, Reels và ảnh Instagram công khai về máy.",
         "meta": "Tải video, Reels, ảnh Instagram công khai miễn phí. Dán link, xem trước, tải về.",
     },
@@ -88,7 +92,7 @@ PLATFORMS = {
         "name": "TikTok",
         "domains": ("tiktok.com",),
         "h1": "Tải video TikTok",
-        "placeholder": "Dán link video TikTok (tiktok.com, vm.tiktok.com)...",
+        "placeholder": "Dán link video TikTok",
         "intro": "Tải video TikTok công khai hoặc chỉ lấy âm thanh MP3.",
         "meta": "Tải video TikTok công khai miễn phí, hỗ trợ xuất MP3. Dán link, chọn chất lượng, tải về.",
     },
@@ -107,15 +111,15 @@ TOOL_PAGES = {
     "fb-reels": {
         "slug": "/tai-reels-facebook", "name": "Tải Reels Facebook", "platform": "facebook", "prefer": "video",
         "h1": "Tải Reels Facebook",
-        "placeholder": "Dán link Reels Facebook (facebook.com/reel/...)",
-        "intro": "Lưu Reels Facebook công khai về máy dạng MP4. Dán link, xem trước và chọn chất lượng.",
+        "placeholder": "Dán link Reels Facebook",
+        "intro": "Lưu Reels Facebook công khai về máy dạng MP4. Dán link và bấm Tải xuống.",
         "meta": "Tải Reels Facebook công khai miễn phí về điện thoại, máy tính. Dán link, chọn chất lượng, tải MP4.",
         "howto": "Reels Facebook",
     },
     "fb-mp3": {
         "slug": "/facebook-sang-mp3", "name": "Facebook sang MP3", "platform": "facebook", "prefer": "audio",
         "h1": "Tải âm thanh Facebook sang MP3",
-        "placeholder": "Dán link video Facebook để lấy âm thanh MP3",
+        "placeholder": "Dán link video Facebook",
         "intro": "Chỉ lấy phần âm thanh của video Facebook công khai và lưu thành file MP3.",
         "meta": "Chuyển video Facebook sang MP3 miễn phí. Dán link video công khai, chọn MP3 và tải về.",
         "howto": "âm thanh MP3 từ Facebook",
@@ -123,7 +127,7 @@ TOOL_PAGES = {
     "tt-mp3": {
         "slug": "/tiktok-sang-mp3", "name": "TikTok sang MP3", "platform": "tiktok", "prefer": "audio",
         "h1": "Tải âm thanh TikTok sang MP3",
-        "placeholder": "Dán link video TikTok để lấy âm thanh MP3",
+        "placeholder": "Dán link video TikTok",
         "intro": "Chỉ lấy phần âm thanh của video TikTok công khai và lưu thành file MP3.",
         "meta": "Chuyển video TikTok sang MP3 miễn phí. Dán link video công khai, chọn MP3 và tải về.",
         "howto": "âm thanh MP3 từ TikTok",
@@ -131,8 +135,8 @@ TOOL_PAGES = {
     "ig-reels": {
         "slug": "/tai-reels-instagram", "name": "Tải Reels Instagram", "platform": "instagram", "prefer": "video",
         "h1": "Tải Reels Instagram",
-        "placeholder": "Dán link Reels Instagram (instagram.com/reel/...)",
-        "intro": "Lưu Reels Instagram công khai về máy dạng MP4. Dán link, xem trước và chọn chất lượng.",
+        "placeholder": "Dán link Reels Instagram",
+        "intro": "Lưu Reels Instagram công khai về máy dạng MP4. Dán link và bấm Tải xuống.",
         "meta": "Tải Reels Instagram công khai miễn phí về điện thoại, máy tính. Dán link, chọn chất lượng, tải MP4.",
         "howto": "Reels Instagram",
     },
@@ -313,6 +317,7 @@ def analyze_ytdlp(url):
         "uploader": first.get("uploader") or first.get("channel") or info.get("uploader"),
         "duration": duration,
         "thumbnail": thumb,
+        "heights": heights,
         "options": options,
     }
 
@@ -381,7 +386,7 @@ def try_ytdlp(url, d: Path, choice, multi):
     if multi:
         opts["playlistend"] = 10
     if PREFER_H264:
-        opts["format_sort"] = ["vcodec:h264", "res", "acodec:m4a"]
+        opts["format_sort"] = ["vcodec:h264", "res", "fps:30", "acodec:m4a"]
     if choice == "audio":
         opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}]
@@ -414,53 +419,101 @@ def try_gallerydl(url, d: Path):
         return False, str(e)
 
 
-def probe_codecs(path: Path):
+VIDEO_EXT = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
+
+
+def probe_media(path: Path):
     r = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,pix_fmt",
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=codec_type,codec_name,pix_fmt,width,height,avg_frame_rate:format=duration",
          "-of", "json", str(path)],
         capture_output=True, text=True, timeout=30,
     )
     data = json.loads(r.stdout or "{}")
-    v = a = pix = None
+    v = a = None
     for st in data.get("streams", []):
         if st.get("codec_type") == "video" and v is None:
-            v, pix = st.get("codec_name"), st.get("pix_fmt")
+            v = st
         elif st.get("codec_type") == "audio" and a is None:
-            a = st.get("codec_name")
-    return v, a, pix
-
-
-def make_compatible(path: Path) -> Path:
-    """Chuẩn hoá video về MP4 (H.264 + AAC, yuv420p, faststart, bỏ metadata) để đăng được lên TikTok/điện thoại.
-    Nếu đã đúng chuẩn thì chỉ đóng gói lại (rất nhanh). Lỗi bất kỳ -> giữ nguyên file gốc."""
-    if not HAS_FFMPEG or path.suffix.lower() not in (".mp4", ".mkv", ".webm", ".mov", ".m4v"):
-        return path
-    out = path.with_name(path.stem + "_std.mp4")
+            a = st
     try:
-        v, a, pix = probe_codecs(path)
-        if v is None:
+        dur = float((data.get("format") or {}).get("duration") or 0)
+    except ValueError:
+        dur = 0.0
+    return v, a, dur
+
+
+def _fps(stream):
+    try:
+        n, d = (stream.get("avg_frame_rate") or "0/1").split("/")
+        return float(n) / float(d) if float(d) else 0.0
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def normalize_video(path: Path) -> Path:
+    """Đưa video về chuẩn dễ đăng lên TikTok/Facebook/Instagram:
+    MP4, H.264 (yuv420p), AAC, tối đa 30 fps, cạnh dài tối đa 1920, kích thước chẵn,
+    bỏ metadata, moov atom ở đầu file. Video đã đúng chuẩn chỉ được đóng gói lại (rất nhanh).
+    Mọi lỗi đều giữ nguyên file gốc."""
+    if not HAS_FFMPEG or path.suffix.lower() not in VIDEO_EXT:
+        return path
+    final = path.with_suffix(".mp4")
+    tmp = path.with_name(path.stem + ".tmp.mp4")
+    try:
+        v, a, dur = probe_media(path)
+        if not v:
             return path
-        ok_video = v == "h264" and pix in (None, "yuv420p")
-        ok_audio = a in (None, "aac")
-        if not (ok_video and ok_audio) and not TRANSCODE:
-            return path
+        fps = _fps(v)
+        w, h = int(v.get("width") or 0), int(v.get("height") or 0)
+        ok_video = (
+            v.get("codec_name") == "h264"
+            and v.get("pix_fmt") in (None, "yuv420p")
+            and fps <= 30.5
+            and max(w, h) <= 1920
+            and w % 2 == 0 and h % 2 == 0
+        )
+        ok_audio = a is None or a.get("codec_name") == "aac"
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(path),
-               "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1"]
+               "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-sn", "-dn"]
         if ok_video:
             cmd += ["-c:v", "copy"]
         else:
-            cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
-        cmd += ["-c:a", "copy"] if ok_audio else ["-c:a", "aac", "-b:a", "128k"]
-        cmd += ["-movflags", "+faststart", str(out)]
-        r = subprocess.run(cmd, capture_output=True, timeout=240)
-        if r.returncode == 0 and out.exists() and out.stat().st_size > 0:
+            if dur > NORMALIZE_MAX_SEC:
+                return path  # quá dài: bỏ qua mã hoá lại để không làm treo máy chủ
+            vf = []
+            if max(w, h) > 1920:
+                vf.append("scale='if(gt(iw,ih),1920,-2)':'if(gt(iw,ih),-2,1920)'")
+            else:
+                vf.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
+            if fps > 30.5:
+                vf.append("fps=30")
+            cmd += ["-c:v", "libx264", "-preset", "superfast", "-crf", "23",
+                    "-pix_fmt", "yuv420p", "-profile:v", "high", "-vf", ",".join(vf)]
+        cmd += ["-c:a", "copy"] if ok_audio else ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]
+        cmd += ["-movflags", "+faststart", str(tmp)]
+        r = subprocess.run(cmd, capture_output=True, timeout=NORMALIZE_TIMEOUT)
+        if r.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
             path.unlink(missing_ok=True)
-            return out
+            tmp.replace(final)
+            return final
     except Exception:  # noqa: BLE001
         pass
-    out.unlink(missing_ok=True)
+    tmp.unlink(missing_ok=True)
     return path
+
+
+def pick_choice(rec, mode):
+    """Chuyển lựa chọn đơn giản của người dùng (best / 720 / audio) thành mã định dạng của bản phân tích."""
+    ids = [o["id"] for o in rec["options"]]
+    if mode == "audio":
+        return "audio" if "audio" in ids else None
+    heights = rec.get("heights") or []  # đã sắp xếp giảm dần
+    if mode == "720" and len(heights) > 1:
+        ok = [x for x in heights if x <= 720]
+        h = max(ok) if ok else min(heights)
+        return "best" if h == heights[0] else f"h{h}"
+    return next((i for i in ids if i != "audio"), None)
 
 
 def run_job(job_id, rec, choice):
@@ -468,14 +521,16 @@ def run_job(job_id, rec, choice):
     d: Path = job["dir"]
     with slots:
         job["status"] = "running"
+        job["stage"] = "download"
         try:
             if rec["kind"] == "gallery":
                 try_gallerydl(rec["url"], d)
             else:
                 try_ytdlp(rec["url"], d, choice, rec["multi"])
-            if TRANSCODE and choice != "audio" and rec["kind"] == "ytdlp":
+            if NORMALIZE and choice != "audio" and rec["kind"] == "ytdlp":
+                job["stage"] = "convert"
                 for f in [f for f in d.rglob("*") if f.is_file()]:
-                    make_compatible(f)
+                    normalize_video(f)
             files = [f for f in d.rglob("*") if f.is_file()]
             if not files:
                 raise RuntimeError(
@@ -490,7 +545,7 @@ def run_job(job_id, rec, choice):
                 result = z
             else:
                 result = files[0]
-            job.update(status="done", file=str(result), filename=result.name)
+            job.update(status="done", file=str(result), filename=f"{SITE_SLUG}_{result.stem}{result.suffix.lower()}")
         except Exception as e:  # noqa: BLE001
             job.update(status="error", message=str(e)[:300])
 
@@ -607,46 +662,85 @@ def err(message, code):
     return jsonify(error=message), code
 
 
-@app.post("/api/analyze")
-def api_analyze():
-    data = request.get_json(silent=True) or {}
+def prepare_analysis(data):
+    """Kiểm tra đầu vào, CAPTCHA, danh sách chặn rồi phân tích link (có nhớ đệm).
+    Trả về (rec, None) nếu ổn, hoặc (None, phản hồi lỗi)."""
     url = (data.get("url") or "").strip()[:2000]
     platform = PLATFORMS.get(data.get("platform"), PLATFORMS["all"])
     ip = request.remote_addr or "unknown"
 
     if not data.get("agree"):
-        return err("Bạn cần xác nhận cam kết sử dụng.", 400)
+        return None, err("Bạn cần xác nhận cam kết sử dụng.", 400)
     if not url_allowed(url, platform["domains"]):
-        return err(f"Link không hợp lệ. Trang này hỗ trợ link {platform['name']}.", 400)
+        if data.get("platform") in (None, "all") or data.get("platform") not in PLATFORMS:
+            return None, err("Link không hợp lệ. Chỉ hỗ trợ link Facebook, Instagram hoặc TikTok.", 400)
+        return None, err(f"Link không hợp lệ. Trang này chỉ hỗ trợ link {platform['name']}.", 400)
     if len(analyses) > 5000:
-        return err("Hệ thống đang quá tải, vui lòng thử lại sau.", 503)
+        return None, err("Hệ thống đang quá tải, vui lòng thử lại sau.", 503)
     if not rate_ok(ip):
-        return err("Bạn thao tác quá nhanh, vui lòng thử lại sau vài phút.", 429)
+        return None, err("Bạn thao tác quá nhanh, vui lòng thử lại sau vài phút.", 429)
     if not verify_turnstile(data.get("cf_token"), ip):
-        return err("Xác minh CAPTCHA thất bại, hãy thử lại.", 400)
+        return None, err("Xác minh CAPTCHA thất bại, hãy thử lại.", 400)
     if is_blocked(url):
-        return err("Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu.", 451)
+        return None, err("Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu.", 451)
     ckey = norm_url(url)
     cached = analysis_cache.get(ckey)
     if cached and time.time() - cached[0] < ANALYSIS_TTL:
         rec = dict(cached[1])
     else:
         if not analyze_slots.acquire(timeout=20):
-            return err("Hệ thống đang bận, vui lòng thử lại sau ít phút.", 503)
+            return None, err("Hệ thống đang bận, vui lòng thử lại sau ít phút.", 503)
         try:
             rec = analyze(url)
         except UserError as e:
-            return err(str(e), 422)
+            return None, err(str(e), 422)
         except Exception:  # noqa: BLE001
-            return err("Không phân tích được link này. Hãy kiểm tra link công khai và thử lại.", 422)
+            return None, err("Không phân tích được link này. Hãy kiểm tra link công khai và thử lại.", 422)
         finally:
             analyze_slots.release()
         analysis_cache[ckey] = (time.time(), dict(rec))
-
     if is_blocked(rec["canonical"]):
-        return err("Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu.", 451)
-
+        return None, err("Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu.", 451)
     rec.update(created=time.time(), starts=0)
+    return rec, None
+
+
+def start_job(rec, choice):
+    job_id = uuid.uuid4().hex
+    d = BASE / job_id
+    d.mkdir(parents=True)
+    jobs[job_id] = {"status": "queued", "stage": "queued", "dir": d, "created": time.time()}
+    threading.Thread(target=run_job, args=(job_id, rec, choice), daemon=True).start()
+    return job_id
+
+
+@app.post("/api/quick")
+def api_quick():
+    """Một bước: phân tích link và bắt đầu tải ngay theo lựa chọn đơn giản (best / 720 / audio)."""
+    data = request.get_json(silent=True) or {}
+    rec, bad = prepare_analysis(data)
+    if bad:
+        return bad
+    mode = data.get("mode") if data.get("mode") in ("best", "720", "audio") else "best"
+    choice = pick_choice(rec, mode)
+    if not choice:
+        msg = "Bài đăng này không có âm thanh để tách." if mode == "audio" else "Không chọn được định dạng để tải."
+        return err(msg, 422)
+    job_id = start_job(rec, choice)
+    return jsonify(
+        job_id=job_id,
+        title=rec["title"],
+        uploader=rec["uploader"],
+        duration=rec["duration"],
+        thumbnail=rec["thumbnail"],
+    )
+
+
+@app.post("/api/analyze")
+def api_analyze():
+    rec, bad = prepare_analysis(request.get_json(silent=True) or {})
+    if bad:
+        return bad
     aid = uuid.uuid4().hex
     analyses[aid] = rec
     return jsonify(
@@ -687,7 +781,7 @@ def status(job_id):
     job = jobs.get(job_id)
     if not job:
         return jsonify(status="error", message="Phiên đã hết hạn, hãy thử lại."), 404
-    return jsonify(status=job["status"], message=job.get("message"), filename=job.get("filename"))
+    return jsonify(status=job["status"], stage=job.get("stage"), message=job.get("message"), filename=job.get("filename"))
 
 
 @app.get("/api/file/<job_id>")
