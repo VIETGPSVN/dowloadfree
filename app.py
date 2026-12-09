@@ -51,6 +51,51 @@ SITE_SLUG = re.sub(r"[^a-z0-9]+", "", SITE_NAME.lower()) or "video"  # tiền t�
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "lienhe@example.com")
 LEGAL_UPDATED = os.environ.get("LEGAL_UPDATED", "25/11/2026")
 
+# Quảng cáo của chính bạn (hai thẻ dưới banner). Nội dung lấy từ vnautostore.com và vietgps.com.vn.
+# Tắt tất cả: PROMO_ENABLED=0. Tắt riêng một thẻ: PROMO_VNAUTO_ENABLED=0 hoặc PROMO_VIETGPS_ENABLED=0.
+# Đổi/ẩn nhãn khuyến mãi: PROMO_VNAUTO_BADGE, PROMO_VIETGPS_BADGE (để trống = ẩn nhãn).
+PROMO_ENABLED = os.environ.get("PROMO_ENABLED", "1") == "1"
+
+
+def _utm(url, content):  # gắn UTM để đo lượt bấm từ website này trong công cụ thống kê của bạn
+    return url + ("&" if "?" in url else "?") + f"utm_source={SITE_SLUG}&utm_medium=banner&utm_campaign=tool&utm_content={content}"
+
+
+_PROMO_DEFS = [
+    {
+        "key": "vnauto", "name": "VNAUTO", "color": "#ff4d57",
+        "headline": "Giải pháp công nghệ ô tô",
+        "points": [
+            "Camera hành trình VIETMAP, 70mai",
+            "Android Box, Apple CarPlay, định vị GPS",
+            "Chính hãng, lắp đặt tận nơi, giao COD toàn quốc",
+        ],
+        "badge": "Giảm 5% camera hành trình",
+        "button": "Xem sản phẩm", "url": "https://vnautostore.com/",
+        "zalo": "https://zalo.me/0971141774", "phone": "0971 141 774", "tel": "0971141774",
+    },
+    {
+        "key": "vietgps", "name": "VIETGPS", "color": "#7aa2ff",
+        "headline": "Thiết bị định vị GPS ô tô, xe máy chính hãng",
+        "points": [
+            "Định vị ô tô, xe máy, không dây dùng pin 4G",
+            "Theo dõi 24/7, app miễn phí iOS và Android",
+            "Bảo hành chính hãng 12 tháng",
+        ],
+        "badge": "Lắp đặt miễn phí toàn quốc",
+        "button": "Xem thiết bị", "url": "https://vietgps.com.vn/",
+        "zalo": "https://zalo.me/84928066006", "phone": "0928 066 006", "tel": "0928066006",
+    },
+]
+PROMOS = []
+for _d in _PROMO_DEFS:
+    if os.environ.get(f"PROMO_{_d['key'].upper()}_ENABLED", "1") != "1":
+        continue
+    _d = dict(_d)
+    _d["badge"] = os.environ.get(f"PROMO_{_d['key'].upper()}_BADGE", _d["badge"]).strip()
+    _d["url"] = _utm(_d["url"], _d["key"])
+    PROMOS.append(_d)
+
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "")
 TURNSTILE_SECRET = os.environ.get("TURNSTILE_SECRET", "")
 BLOCKLIST_FILE = Path(os.environ.get("BLOCKLIST_FILE", Path(__file__).with_name("blocked_urls.txt")))
@@ -660,6 +705,7 @@ def inject_globals():
         "CONTACT_EMAIL": CONTACT_EMAIL,
         "PLATFORMS": PLATFORMS,
         "TOOL_PAGES": TOOL_PAGES,
+        "PROMOS": PROMOS if PROMO_ENABLED else None,
         "LEGAL_UPDATED": LEGAL_UPDATED,
     }
 

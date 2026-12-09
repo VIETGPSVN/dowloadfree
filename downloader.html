@@ -95,6 +95,23 @@
 {% endblock %}
 
 {% block content %}
+{% if PROMOS %}
+<section class="ads" aria-label="Quảng cáo">
+  {% for a in PROMOS %}
+  <article class="ad" style="--ac:{{ a.color }}">
+    <div class="ad-top"><span class="ad-tag">Quảng cáo</span>{% if a.badge %}<span class="ad-badge">{{ a.badge }}</span>{% endif %}</div>
+    <h3 class="ad-name">{{ a.name }}</h3>
+    <p class="ad-head">{{ a.headline }}</p>
+    <ul class="ad-pts">{% for p in a.points %}<li>{{ p }}</li>{% endfor %}</ul>
+    <div class="ad-cta">
+      <a class="ad-btn" href="{{ a.url }}" target="_blank" rel="noopener sponsored">{{ a.button }}</a>
+      <a class="ad-ghost" href="{{ a.zalo }}" target="_blank" rel="noopener sponsored">Zalo tư vấn</a>
+    </div>
+    <a class="ad-tel" href="tel:{{ a.tel }}">Hotline {{ a.phone }}</a>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
 <section class="sec">
   <h2>Hai bước để lưu {{ p.howto }}</h2>
   <ol class="steps">
