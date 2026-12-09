@@ -488,7 +488,7 @@ def normalize_video(path: Path) -> Path:
                 vf.append("scale=trunc(iw/2)*2:trunc(ih/2)*2")
             if fps > 30.5:
                 vf.append("fps=30")
-            cmd += ["-c:v", "libx264", "-preset", "superfast", "-crf", "23",
+            cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "25",
                     "-pix_fmt", "yuv420p", "-profile:v", "high", "-vf", ",".join(vf)]
         cmd += ["-c:a", "copy"] if ok_audio else ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]
         cmd += ["-movflags", "+faststart", str(tmp)]
@@ -514,6 +514,108 @@ def pick_choice(rec, mode):
         h = max(ok) if ok else min(heights)
         return "best" if h == heights[0] else f"h{h}"
     return next((i for i in ids if i != "audio"), None)
+
+
+def download_quick(url, d: Path, mode, job):
+    """Đọc link và tải trong MỘT lượt yt-dlp (không phân tích riêng rồi đọc lại lần hai).
+    Thông tin xem trước (tiêu đề, ảnh) được ghi vào job ngay khi đọc xong link."""
+    reason = {}
+
+    def match(info, incomplete=False):
+        if incomplete:
+            return None
+        dur = info.get("duration")
+        if dur and dur > MAX_DURATION:
+            reason["msg"] = f"Video dài quá giới hạn {MAX_DURATION // 60} phút của hệ thống."
+            return reason["msg"]
+        if is_blocked(info.get("webpage_url") or "") or is_blocked(info.get("original_url") or ""):
+            reason["msg"] = "Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu."
+            return reason["msg"]
+        if "title" not in job:
+            thumb = info.get("thumbnail")
+            job.update(
+                title=(info.get("title") or "Video").strip()[:120],
+                uploader=info.get("uploader") or info.get("channel"),
+                duration=dur,
+                thumbnail=thumb if isinstance(thumb, str) and thumb.startswith("https://") else None,
+            )
+        return None
+
+    multi = (urlparse(url).hostname or "").lower().endswith("instagram.com")  # bài nhiều ảnh/video
+    opts = {
+        "outtmpl": str(d / "%(extractor)s_%(id)s.%(ext)s"),
+        "noplaylist": not multi,
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "restrictfilenames": True,
+        "socket_timeout": 15,
+        "retries": 2,
+        "fragment_retries": 2,
+        "check_formats": False,
+        "cachedir": False,
+        "concurrent_fragment_downloads": 4,
+        "max_filesize": MAX_MB * 1024 * 1024,
+        "match_filter": match,
+    }
+    if multi:
+        opts["playlistend"] = 10
+    if PREFER_H264:
+        opts["format_sort"] = ["vcodec:h264", "res", "fps:30", "acodec:m4a"]
+    if mode == "audio":
+        opts["format"] = "bestaudio/best"
+        opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3"}]
+    else:
+        if mode == "720":
+            opts["format"] = ("bv*[height<=720]+ba/b[height<=720]/bv*+ba/b" if HAS_FFMPEG
+                              else "b[height<=720]/b")
+        else:
+            opts["format"] = "bv*+ba/b" if HAS_FFMPEG else "b"
+        if HAS_FFMPEG:
+            opts["merge_output_format"] = "mp4"
+    try:
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            ydl.download([url])
+    except Exception as e:  # noqa: BLE001
+        reason["error"] = str(e)
+    return reason
+
+
+def run_quick(job_id, url, mode):
+    job = jobs[job_id]
+    d: Path = job["dir"]
+    with slots:
+        job.update(status="running", stage="download")
+        try:
+            reason = download_quick(url, d, mode, job)
+            files = [f for f in d.rglob("*") if f.is_file()]
+            if not files and mode != "audio" and want_gallery(url):
+                job.setdefault("title", "Bài đăng ảnh")
+                try_gallerydl(url, d)
+                files = [f for f in d.rglob("*") if f.is_file()]
+            if not files:
+                raise RuntimeError(
+                    reason.get("msg")
+                    or "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
+                       f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn."
+                )
+            if NORMALIZE and mode != "audio":
+                job["stage"] = "convert"
+                for f in files:
+                    normalize_video(f)
+                files = [f for f in d.rglob("*") if f.is_file()]
+            if len(files) > 1:
+                z = d / "media.zip"
+                with zipfile.ZipFile(z, "w") as zf:
+                    for f in files:
+                        zf.write(f, f.relative_to(d))
+                result = z
+            else:
+                result = files[0]
+            job.update(status="done", file=str(result),
+                       filename=f"{SITE_SLUG}_{result.stem}{result.suffix.lower()}")
+        except Exception as e:  # noqa: BLE001
+            job.update(status="error", message=str(e)[:300])
 
 
 def run_job(job_id, rec, choice):
@@ -662,9 +764,9 @@ def err(message, code):
     return jsonify(error=message), code
 
 
-def prepare_analysis(data):
-    """Kiểm tra đầu vào, CAPTCHA, danh sách chặn rồi phân tích link (có nhớ đệm).
-    Trả về (rec, None) nếu ổn, hoặc (None, phản hồi lỗi)."""
+def precheck(data):
+    """Kiểm tra nhanh đầu vào, cam kết, tần suất, CAPTCHA, danh sách chặn (không gọi mạng ngoài).
+    Trả về (url, None) nếu ổn, hoặc (None, phản hồi lỗi)."""
     url = (data.get("url") or "").strip()[:2000]
     platform = PLATFORMS.get(data.get("platform"), PLATFORMS["all"])
     ip = request.remote_addr or "unknown"
@@ -683,6 +785,14 @@ def prepare_analysis(data):
         return None, err("Xác minh CAPTCHA thất bại, hãy thử lại.", 400)
     if is_blocked(url):
         return None, err("Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu.", 451)
+    return url, None
+
+
+def prepare_analysis(data):
+    """Kiểm tra đầu vào rồi phân tích link (có nhớ đệm). Trả về (rec, None) hoặc (None, phản hồi lỗi)."""
+    url, bad = precheck(data)
+    if bad:
+        return None, bad
     ckey = norm_url(url)
     cached = analysis_cache.get(ckey)
     if cached and time.time() - cached[0] < ANALYSIS_TTL:
@@ -716,24 +826,25 @@ def start_job(rec, choice):
 
 @app.post("/api/quick")
 def api_quick():
-    """Một bước: phân tích link và bắt đầu tải ngay theo lựa chọn đơn giản (best / 720 / audio)."""
+    """Một bước: kiểm tra nhanh rồi trả về mã tác vụ ngay; việc đọc link và tải chạy nền."""
     data = request.get_json(silent=True) or {}
-    rec, bad = prepare_analysis(data)
+    url, bad = precheck(data)
     if bad:
         return bad
     mode = data.get("mode") if data.get("mode") in ("best", "720", "audio") else "best"
-    choice = pick_choice(rec, mode)
-    if not choice:
-        msg = "Bài đăng này không có âm thanh để tách." if mode == "audio" else "Không chọn được định dạng để tải."
-        return err(msg, 422)
-    job_id = start_job(rec, choice)
-    return jsonify(
-        job_id=job_id,
-        title=rec["title"],
-        uploader=rec["uploader"],
-        duration=rec["duration"],
-        thumbnail=rec["thumbnail"],
-    )
+    if mode == "audio" and not HAS_FFMPEG:
+        return err("Máy chủ chưa hỗ trợ xuất MP3.", 422)
+    job_id = uuid.uuid4().hex
+    d = BASE / job_id
+    d.mkdir(parents=True)
+    jobs[job_id] = {"status": "queued", "stage": "queued", "dir": d, "created": time.time()}
+    threading.Thread(target=run_quick, args=(job_id, url, mode), daemon=True).start()
+    return jsonify(job_id=job_id)
+
+
+@app.get("/healthz")
+def healthz():
+    return jsonify(ok=True)
 
 
 @app.post("/api/analyze")
@@ -781,7 +892,10 @@ def status(job_id):
     job = jobs.get(job_id)
     if not job:
         return jsonify(status="error", message="Phiên đã hết hạn, hãy thử lại."), 404
-    return jsonify(status=job["status"], stage=job.get("stage"), message=job.get("message"), filename=job.get("filename"))
+    return jsonify(
+        status=job["status"], stage=job.get("stage"), message=job.get("message"), filename=job.get("filename"),
+        title=job.get("title"), uploader=job.get("uploader"), duration=job.get("duration"), thumbnail=job.get("thumbnail"),
+    )
 
 
 @app.get("/api/file/<job_id>")

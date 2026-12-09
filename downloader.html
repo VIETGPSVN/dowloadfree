@@ -199,8 +199,7 @@ $("go").onclick = async () => {
     });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Có lỗi xảy ra.");
-    showPreview(j);
-    msg("Đang tải video. Vui lòng không đóng tab này...", "info");
+    msg("Đang đọc link và tải video. Vui lòng không đóng tab này...", "info");
     poll(j.job_id);
   } catch (e) {
     msg(e.message, "err");
@@ -226,6 +225,7 @@ async function poll(id) {
   try {
     const r = await fetch("/api/status/" + id);
     const j = await r.json();
+    if (j.title && $("preview").hidden) showPreview(j);
     if (j.status === "done") {
       const href = "/api/file/" + id;
       msg("Xong! File đang được lưu về máy. Nếu chưa thấy, bấm nút bên dưới. File tự xoá sau 15 phút.", "ok");
@@ -243,9 +243,10 @@ async function poll(id) {
       setBusy(false);
     } else {
       const t = j.stage === "convert" ? "Đang chuẩn hoá file để dễ đăng lên các nền tảng..."
-              : j.status === "queued" ? "Đang xếp hàng..." : "Đang tải video...";
+              : j.status === "queued" ? "Đang xếp hàng..."
+              : j.title ? "Đang tải video..." : "Đang đọc link...";
       msg(t + " Vui lòng không đóng tab này.", "info");
-      setTimeout(() => poll(id), 1500);
+      setTimeout(() => poll(id), 1000);
     }
   } catch (e) {
     msg("Mất kết nối, hãy thử lại.", "err"); setBusy(false);
