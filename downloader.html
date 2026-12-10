@@ -96,7 +96,31 @@
 
 {% block content %}
 {% if PROMOS %}
-<section class="ads" aria-label="Quảng cáo">
+<section aria-label="Quảng cáo">
+  <div class="ad-banners" role="region" aria-roledescription="carousel" aria-label="Quảng cáo">
+    <div class="adc-track" tabindex="0">
+      {% for a in PROMOS %}
+      <figure class="adb" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} trên {{ loop.length }}">
+        <figcaption class="ad-tag">Quảng cáo</figcaption>
+        <a href="{{ a.url }}" target="_blank" rel="noopener sponsored"><img src="/ad/{{ a.key }}.webp" alt="{{ a.alt }}" width="{{ a.img_w }}" height="{{ a.img_h }}" loading="lazy" decoding="async" onerror="this.closest('.ad-banners').classList.add('off')"></a>
+        <div class="adb-cta">
+          <a class="ad-btn" href="{{ a.url }}" target="_blank" rel="noopener sponsored">{{ a.button }}</a>
+          <a class="ad-ghost" href="{{ a.zalo }}" target="_blank" rel="noopener sponsored">Zalo tư vấn</a>
+          <a class="ad-tel" href="tel:{{ a.tel }}">Hotline {{ a.phone }}</a>
+        </div>
+      </figure>
+      {% endfor %}
+    </div>
+    {% if PROMOS|length > 1 %}
+    <div class="adc-ctl">
+      <button type="button" class="adc-prev" aria-label="Quảng cáo trước">&#8249;</button>
+      <div class="adc-dots">{% for a in PROMOS %}<button type="button" aria-label="Quảng cáo {{ loop.index }}: {{ a.name }}" aria-current="{{ 'true' if loop.first else 'false' }}"></button>{% endfor %}</div>
+      <button type="button" class="adc-next" aria-label="Quảng cáo tiếp theo">&#8250;</button>
+      <button type="button" class="adc-toggle" aria-label="Tạm dừng tự chạy">&#10074;&#10074;</button>
+    </div>
+    {% endif %}
+  </div>
+  <div class="ads">
   {% for a in PROMOS %}
   <article class="ad" style="--ac:{{ a.color }}">
     <div class="ad-top"><span class="ad-tag">Quảng cáo</span>{% if a.badge %}<span class="ad-badge">{{ a.badge }}</span>{% endif %}</div>
@@ -110,6 +134,7 @@
     <a class="ad-tel" href="tel:{{ a.tel }}">Hotline {{ a.phone }}</a>
   </article>
   {% endfor %}
+</div>
 </section>
 {% endif %}
 <section class="sec">
@@ -272,4 +297,60 @@ async function poll(id) {
 
 $("again").onclick = resetAll;
 </script>
+{% if PROMOS and PROMOS|length > 1 %}
+<script>
+(function () {
+  var wrap = document.querySelector(".ad-banners");
+  if (!wrap) return;
+  var track = wrap.querySelector(".adc-track");
+  var slides = [].slice.call(track.children);
+  var dots = [].slice.call(wrap.querySelectorAll(".adc-dots button"));
+  var prev = wrap.querySelector(".adc-prev"), next = wrap.querySelector(".adc-next"), tog = wrap.querySelector(".adc-toggle");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var idx = 0, timer = null, playing = false, hold = false, settle = null;
+
+  function fit() { var h = slides[idx].offsetHeight; if (h) track.style.height = h + "px"; }
+  function mark(i) {
+    idx = i;
+    dots.forEach(function (d, k) { d.setAttribute("aria-current", k === i ? "true" : "false"); });
+    slides.forEach(function (s, k) { s.inert = k !== i; });
+    fit();
+  }
+  function go(i, byUser) {
+    i = (i + slides.length) % slides.length;
+    mark(i);
+    track.scrollTo({ left: i * track.clientWidth, behavior: reduce ? "auto" : "smooth" });
+    if (byUser) stop();
+  }
+  function sync() {
+    tog.innerHTML = playing ? "&#10074;&#10074;" : "&#9654;";
+    tog.setAttribute("aria-label", playing ? "Tạm dừng tự chạy" : "Bật tự chạy quảng cáo");
+  }
+  function play() { if (timer) clearInterval(timer); timer = setInterval(function () { if (!hold && !document.hidden) go(idx + 1, false); }, 6000); playing = true; sync(); }
+  function stop() { if (timer) clearInterval(timer); timer = null; playing = false; sync(); }
+
+  prev.onclick = function () { go(idx - 1, true); };
+  next.onclick = function () { go(idx + 1, true); };
+  dots.forEach(function (d, k) { d.onclick = function () { go(k, true); }; });
+  tog.onclick = function () { playing ? stop() : play(); };
+  track.addEventListener("pointerdown", function () { stop(); });
+  track.addEventListener("scroll", function () {
+    clearTimeout(settle);
+    settle = setTimeout(function () {
+      var i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i !== idx && i >= 0 && i < slides.length) mark(i);
+    }, 80);
+  });
+  wrap.addEventListener("mouseenter", function () { hold = true; });
+  wrap.addEventListener("mouseleave", function () { hold = false; });
+  wrap.addEventListener("focusin", function () { hold = true; });
+  wrap.addEventListener("focusout", function () { hold = false; });
+  window.addEventListener("resize", function () { track.scrollTo({ left: idx * track.clientWidth, behavior: "auto" }); fit(); });
+  slides.forEach(function (s) { var im = s.querySelector("img"); if (im) im.addEventListener("load", fit); });
+
+  mark(0);
+  if (reduce) { sync(); } else { play(); }
+})();
+</script>
+{% endif %}
 {% endblock %}

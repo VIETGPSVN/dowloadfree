@@ -55,6 +55,7 @@ LEGAL_UPDATED = os.environ.get("LEGAL_UPDATED", "25/11/2026")
 # Tắt tất cả: PROMO_ENABLED=0. Tắt riêng một thẻ: PROMO_VNAUTO_ENABLED=0 hoặc PROMO_VIETGPS_ENABLED=0.
 # Đổi/ẩn nhãn khuyến mãi: PROMO_VNAUTO_BADGE, PROMO_VIETGPS_BADGE (để trống = ẩn nhãn).
 PROMO_ENABLED = os.environ.get("PROMO_ENABLED", "1") == "1"
+APP_DIR = Path(__file__).resolve().parent  # nơi để file ảnh banner ad-vnauto.webp, ad-vietgps.webp
 
 
 def _utm(url, content):  # gắn UTM để đo lượt bấm từ website này trong công cụ thống kê của bạn
@@ -73,6 +74,8 @@ _PROMO_DEFS = [
         "badge": "Giảm 5% camera hành trình",
         "button": "Xem sản phẩm", "url": "https://vnautostore.com/",
         "zalo": "https://zalo.me/0971141774", "phone": "0971 141 774", "tel": "0971141774",
+        "img_w": 1400, "img_h": 467,
+        "alt": "VNAUTO, giải pháp công nghệ ô tô: camera hành trình, Android Box, định vị GPS, dịch vụ kỹ thuật. Hotline và Zalo 0971 141 774",
     },
     {
         "key": "vietgps", "name": "VIETGPS", "color": "#7aa2ff",
@@ -85,6 +88,8 @@ _PROMO_DEFS = [
         "badge": "Lắp đặt miễn phí toàn quốc",
         "button": "Xem thiết bị", "url": "https://vietgps.com.vn/",
         "zalo": "https://zalo.me/84928066006", "phone": "0928 066 006", "tel": "0928066006",
+        "img_w": 1400, "img_h": 583,
+        "alt": "VIETGPS, giải pháp giám sát phương tiện toàn diện: định vị ô tô, xe máy, xe tải. Hotline 0928 066 006",
     },
 ]
 PROMOS = []
@@ -761,6 +766,16 @@ def about():
 @app.get("/huong-dan")
 def guide():
     return render_template("guide.html", active=None)
+
+
+@app.get("/ad/<key>.webp")
+def ad_image(key):
+    if key not in {d["key"] for d in _PROMO_DEFS}:
+        abort(404)
+    f = APP_DIR / f"ad-{key}.webp"
+    if not f.is_file():
+        abort(404)
+    return send_file(f, mimetype="image/webp", max_age=86400)
 
 
 @app.get("/dieu-khoan")
