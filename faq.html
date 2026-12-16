@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Câu hỏi thường gặp | {{ SITE_NAME }}{% endblock %}
+{% block desc %}Giải đáp các câu hỏi thường gặp khi tải video, ảnh từ Facebook, Instagram, TikTok bằng {{ SITE_NAME }}: nơi lưu file, lỗi khi đăng lại, giới hạn và bản quyền.{% endblock %}
+{% block content %}
+<article class="legal">
+  <h1>Câu hỏi thường gặp</h1>
+  <p class="sub">Những điều người dùng {{ SITE_NAME }} hay hỏi nhất.</p>
+  {% for q, a in FAQS %}
+  <details><summary>{{ q }}</summary><p>{{ a|safe }}</p></details>
+  {% endfor %}
+  <p style="margin-top:24px">Cần thêm trợ giúp? Xem trang <a href="/huong-dan">Hướng dẫn</a> hoặc <a href="/lien-he">liên hệ</a> với chúng tôi.</p>
+</article>
+{% endblock %}

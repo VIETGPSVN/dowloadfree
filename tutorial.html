@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t.title }} | {{ SITE_NAME }}{% endblock %}
+{% block desc %}{{ t.meta }}{% endblock %}
+{% block content %}
+<article class="legal">
+  <p class="sub" style="margin-bottom:6px"><a href="/huong-dan">Hướng dẫn</a></p>
+  <h1>{{ t.title }}</h1>
+  <p class="sub">{{ t.intro }}</p>
+  {% for s in t.sections %}
+  <h2>{{ s.h }}</h2>
+  {% for p in s.p %}<p>{{ p|safe }}</p>{% endfor %}
+  {% if s.ol %}<ol>{% for i in s.ol %}<li>{{ i|safe }}</li>{% endfor %}</ol>{% endif %}
+  {% endfor %}
+
+  <h2>Bài hướng dẫn khác</h2>
+  <div class="tiles" style="grid-template-columns:1fr">
+    {% for o in TUTORIALS if o.slug != t.slug %}<a href="/huong-dan/{{ o.slug }}"><b>{{ o.title }}</b><span>{{ o.short }}</span></a>{% endfor %}
+  </div>
+  <p style="margin-top:22px">Không tìm thấy câu trả lời? Xem <a href="/hoi-dap">câu hỏi thường gặp</a> hoặc <a href="/lien-he">liên hệ</a> với chúng tôi.</p>
+</article>
+{% endblock %}

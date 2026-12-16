@@ -47,7 +47,12 @@
 <h3>Video xử lý lâu</h3>
 <p>Video chưa đúng chuẩn (mã hoá khác hoặc 60 khung hình/giây) cần được chuyển đổi nên mất thêm thời gian. Hãy giữ nguyên tab cho đến khi file tự tải về.</p>
 
+<h2>Bài hướng dẫn chi tiết</h2>
+<div class="tiles" style="grid-template-columns:1fr">
+  {% for t in TUTORIALS %}<a href="/huong-dan/{{ t.slug }}"><b>{{ t.title }}</b><span>{{ t.short }}</span></a>{% endfor %}
+</div>
+
 <h2>Cần thêm trợ giúp?</h2>
-<p>Gửi email kèm link (công khai) và nội dung thông báo lỗi đến <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>.</p>
+<p>Xem thêm <a href="/hoi-dap">câu hỏi thường gặp</a>. Hoặc gửi email kèm link (công khai) và nội dung thông báo lỗi đến <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>.</p>
 </article>
 {% endblock %}

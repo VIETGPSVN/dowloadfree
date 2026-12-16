@@ -8,6 +8,8 @@ Chạy thật:  gunicorn -w 1 --threads 8 -b 0.0.0.0:8000 app:app
 LƯU Ý: chỉ dùng 1 worker vì danh sách phiên/tác vụ lưu trong bộ nhớ.
 Cấu hình qua biến môi trường, xem file .env.example.
 """
+import copy
+import gzip
 import json
 import os
 import re
@@ -192,12 +194,144 @@ TOOL_PAGES = {
     },
 }
 
-LEGAL_PATHS = ["/gioi-thieu", "/huong-dan", "/dieu-khoan", "/chinh-sach-rieng-tu", "/lien-he", "/go-noi-dung"]
+def _t(text):
+    return text.replace("{site}", SITE_NAME)
+
+
+TUTORIALS = [
+    {
+        "slug": "luu-video-vao-anh-iphone",
+        "title": "Cách lưu video đã tải vào Ảnh trên iPhone",
+        "short": "Safari lưu file vào ứng dụng Tệp. Đây là cách đưa video vào Ảnh.",
+        "meta": "Hướng dẫn đưa video tải từ Safari vào ứng dụng Ảnh trên iPhone: tìm file trong Tệp rồi chọn Lưu video.",
+        "intro": "Trên iPhone, Safari lưu file đã tải vào ứng dụng Tệp chứ không tự đưa vào Ảnh. Bạn chỉ cần thêm vài thao tác để video xuất hiện trong thư viện.",
+        "sections": [
+            {"h": "Các bước thực hiện", "ol": [
+                "Mở {site} bằng <b>Safari</b>. Tránh dùng trình duyệt có sẵn trong Zalo, Messenger hay Facebook vì chúng thường chặn tải file.",
+                "Dán link, bấm <b>Tải xuống</b> và chờ xử lý xong. Nếu Safari hỏi có muốn tải xuống không, hãy chọn <b>Tải xuống</b>.",
+                "Chạm biểu tượng tải xuống (mũi tên trong vòng tròn) hiện trên thanh địa chỉ rồi chọn file vừa tải.",
+                "Khi video mở ra, chạm nút chia sẻ (hình vuông có mũi tên đi lên) và chọn <b>Lưu video</b>.",
+                "Mở ứng dụng <b>Ảnh</b>, video nằm ở mục Gần đây.",
+            ]},
+            {"h": "Cách khác: lấy từ ứng dụng Tệp", "ol": [
+                "Mở ứng dụng <b>Tệp</b>, vào mục <b>Tải xuống</b>.",
+                "Nhấn giữ file video, chọn <b>Chia sẻ</b>, rồi chọn <b>Lưu video</b>.",
+            ]},
+            {"h": "Không thấy nút Lưu video?", "p": [
+                "Hãy tải lại video và chọn <b>Video nhẹ 720p</b>, sau đó thử lại. Nếu vẫn không được, mở trang bằng Safari thay vì ứng dụng khác.",
+            ]},
+        ],
+    },
+    {
+        "slug": "luu-video-vao-thu-vien-android",
+        "title": "Cách tìm video đã tải trên Android và đưa vào Thư viện",
+        "short": "Video nằm trong thư mục Tải xuống. Cách tìm và chuyển sang Thư viện.",
+        "meta": "Hướng dẫn tìm video đã tải trên điện thoại Android và đưa vào ứng dụng Thư viện hoặc Album.",
+        "intro": "Trên Android, file tải từ trình duyệt nằm trong thư mục Tải xuống (Download). Nhiều máy hiển thị thư mục này như một album trong Thư viện, một số máy thì không.",
+        "sections": [
+            {"h": "Tìm file vừa tải", "ol": [
+                "Chạm vào thông báo tải xong ở thanh trạng thái để mở thẳng video.",
+                "Hoặc mở Chrome, chạm biểu tượng ba chấm và chọn <b>Tải xuống</b>.",
+                "Hoặc mở ứng dụng <b>Tệp</b> (Files) rồi vào thư mục <b>Tải xuống</b>.",
+            ]},
+            {"h": "Đưa video vào Thư viện", "ol": [
+                "Trong ứng dụng Tệp, vào <b>Tải xuống</b>, nhấn giữ video và chọn <b>Di chuyển</b> (hoặc <b>Sao chép</b>).",
+                "Chọn thư mục <b>Movies</b> hoặc <b>DCIM</b> làm nơi lưu.",
+                "Mở ứng dụng Thư viện, kéo xuống để làm mới. Nếu vẫn chưa thấy, hãy đóng hẳn rồi mở lại ứng dụng Thư viện.",
+            ]},
+            {"h": "Lưu ý", "p": [
+                "Tên các mục trong menu có thể khác nhau tùy hãng máy (Samsung, Xiaomi, Oppo và các hãng khác). Nếu bạn mở {site} từ trình duyệt trong Zalo hay Messenger mà không tải được, hãy mở lại bằng Chrome.",
+            ]},
+        ],
+    },
+    {
+        "slug": "dang-video-len-tiktok-khong-loi",
+        "title": "Đăng video đã tải lên TikTok báo \"Không thể giải mã\": cách xử lý",
+        "short": "Vì sao video xem được trong Thư viện nhưng TikTok vẫn báo lỗi, và cách khắc phục.",
+        "meta": "Cách xử lý lỗi Không thể giải mã khi đăng video lên TikTok: nguyên nhân do mã hoá video và các cách chuyển về MP4 chuẩn.",
+        "intro": "Video xem được trong Thư viện nhưng TikTok vẫn báo lỗi là chuyện khá thường gặp. Nguyên nhân thường nằm ở định dạng bên trong file, không phải ở điện thoại của bạn.",
+        "sections": [
+            {"h": "Vì sao xảy ra", "p": [
+                "Thư viện của điện thoại phát được nhiều loại mã hoá video, còn TikTok dùng bộ giải mã phần cứng của máy nên kén hơn. Video dùng mã hoá mới (HEVC, AV1), 60 khung hình/giây hoặc độ phân giải rất cao (4K) có thể không đọc được.",
+            ]},
+            {"h": "{site} đã làm gì", "p": [
+                "Khi tải, {site} ưu tiên bản H.264 và tự chuyển video về MP4 chuẩn (hình H.264, tiếng AAC, tối đa 30 khung hình/giây). Video dài hơn 2 phút được giữ nguyên bản gốc để không làm chậm hệ thống.",
+            ]},
+            {"h": "Nếu vẫn báo lỗi", "ol": [
+                "Tải lại và chọn <b>Video nhẹ 720p</b>.",
+                "Mở video bằng CapCut và xuất lại ở 1080p, 30 khung hình/giây.",
+                "Với video dài hơn 2 phút, hãy xuất lại bằng CapCut như bước 2.",
+                "Muốn kiểm tra file, cài ứng dụng MediaInfo và xem dòng <b>Format</b>: AVC (H.264) là loại TikTok đọc được dễ nhất.",
+            ]},
+            {"h": "Lưu ý bản quyền", "p": [
+                "Chỉ đăng lại nội dung của chính bạn hoặc nội dung bạn được phép sử dụng.",
+            ]},
+        ],
+    },
+    {
+        "slug": "chon-video-tot-nhat-hay-720p",
+        "title": "Nên chọn Video tốt nhất hay Video nhẹ 720p?",
+        "short": "So sánh các lựa chọn tải để chọn đúng cho nhu cầu của bạn.",
+        "meta": "So sánh Video tốt nhất, Video nhẹ 720p và Chỉ MP3 khi tải video để chọn đúng theo dung lượng, tốc độ và nhu cầu đăng lại.",
+        "intro": "{site} có ba lựa chọn khi tải. Mỗi lựa chọn hợp với một nhu cầu khác nhau.",
+        "sections": [
+            {"h": "Video tốt nhất", "p": [
+                "Lấy chất lượng cao nhất mà bài đăng có. Hợp khi bạn muốn lưu trữ hoặc xem trên màn hình lớn. File nặng hơn và tải lâu hơn.",
+            ]},
+            {"h": "Video nhẹ 720p", "p": [
+                "Dung lượng nhỏ hơn, tải nhanh hơn và ít gặp lỗi khi đăng lên các nền tảng. Hợp với video xem trên điện thoại. Nếu video gốc không có bản từ 720p trở xuống, {site} dùng bản tốt nhất có sẵn.",
+            ]},
+            {"h": "Chỉ MP3", "p": [
+                "Chỉ lấy phần âm thanh, hợp với nhạc, bài nói chuyện hoặc làm nhạc nền. Lựa chọn này không áp dụng cho bài đăng chỉ có ảnh.",
+            ]},
+            {"h": "Gợi ý nhanh", "ol": [
+                "Muốn lưu để xem lại: chọn <b>Video tốt nhất</b>.",
+                "Muốn đăng lại lên TikTok, Facebook, Instagram: thử <b>Video tốt nhất</b>, nếu báo lỗi thì chọn <b>Video nhẹ 720p</b>.",
+                "Mạng yếu hoặc điện thoại gần đầy bộ nhớ: chọn <b>Video nhẹ 720p</b>.",
+            ]},
+        ],
+    },
+]
+for _tu in TUTORIALS:
+    _tu["title"] = _t(_tu["title"]); _tu["intro"] = _t(_tu["intro"]); _tu["short"] = _t(_tu["short"]); _tu["meta"] = _t(_tu["meta"])
+    for _se in _tu["sections"]:
+        _se["h"] = _t(_se["h"])
+        _se["p"] = [_t(x) for x in _se.get("p", [])]
+        _se["ol"] = [_t(x) for x in _se.get("ol", [])]
+
+FAQS = [(q, _t(a)) for q, a in [
+    ("Dịch vụ này có miễn phí không?",
+     "Có, bạn không cần tạo tài khoản hay cài phần mềm. Để hệ thống ổn định và công bằng cho mọi người, mỗi người có giới hạn số lượt trong một khoảng thời gian ngắn."),
+    ("Video tải về được lưu ở đâu? Làm sao để thấy trong Thư viện hoặc Ảnh?",
+     "Trên Android, file nằm trong thư mục Tải xuống. Trên iPhone, Safari lưu vào ứng dụng Tệp. Xem hướng dẫn: <a href=\"/huong-dan/luu-video-vao-anh-iphone\">lưu vào Ảnh trên iPhone</a> và <a href=\"/huong-dan/luu-video-vao-thu-vien-android\">đưa vào Thư viện trên Android</a>."),
+    ("Đăng video lên TikTok, Facebook, Instagram có bị báo lỗi không?",
+     "{site} lưu video thành MP4 chuẩn (hình H.264, tiếng AAC, tối đa 30 khung hình/giây) nên thường đăng được ngay. Nếu vẫn báo lỗi, xem <a href=\"/huong-dan/dang-video-len-tiktok-khong-loi\">cách xử lý lỗi không thể giải mã</a>."),
+    ("Tại sao link của tôi không tải được?",
+     "Thường do bài đăng ở chế độ riêng tư, đã bị xoá, yêu cầu đăng nhập, quá dài hoặc quá nặng so với giới hạn. Chúng tôi chỉ hỗ trợ nội dung công khai."),
+    ("Bấm Tải xuống mà không thấy file về máy?",
+     "Hãy mở {site} bằng Chrome hoặc Safari thay vì trình duyệt có sẵn trong Zalo, Messenger, Facebook vì loại này thường chặn tải file. Nếu file chưa tự tải, bấm nút <b>Tải về</b> màu vàng hiện ra sau khi xử lý xong."),
+    ("Có tải được video riêng tư không?",
+     "Không. {site} chỉ hỗ trợ nội dung công khai và không yêu cầu bạn đăng nhập hay cung cấp tài khoản."),
+    ("Nên chọn Video tốt nhất hay Video nhẹ 720p?",
+     "Chọn bản tốt nhất để lưu trữ, chọn bản nhẹ 720p để tải nhanh hơn và ít lỗi khi đăng lại. Xem chi tiết: <a href=\"/huong-dan/chon-video-tot-nhat-hay-720p\">so sánh các lựa chọn tải</a>."),
+    ("Tại sao có video phải chờ lâu hơn?",
+     "Video đã đúng chuẩn thì lưu gần như ngay. Video dùng mã hoá khác hoặc 60 khung hình/giây cần được chuyển về chuẩn trên nên mất thêm từ vài chục giây. Video quá dài sẽ được giữ nguyên bản gốc để không làm chậm hệ thống."),
+    ("File có bị lưu trên máy chủ không?",
+     "Chúng tôi không lưu trữ nội dung. File chỉ tồn tại tạm thời để bạn tải về và tự động bị xoá sau 15 phút."),
+    ("Tôi có được đăng lại nội dung đã tải không?",
+     "Chỉ khi bạn là chủ sở hữu hoặc được chủ sở hữu cho phép. Xem thêm <a href=\"/dieu-khoan\">Điều khoản sử dụng</a>. Nếu bạn là chủ sở hữu và muốn chặn nội dung của mình, hãy dùng trang <a href=\"/go-noi-dung\">Yêu cầu gỡ nội dung</a>."),
+]]
+
+LEGAL_PATHS = ["/gioi-thieu", "/huong-dan", "/hoi-dap", "/dieu-khoan", "/chinh-sach-rieng-tu", "/lien-he", "/go-noi-dung"]
 
 jobs = {}      # job_id -> thông tin tác vụ tải
 analyses = {}  # analysis_id -> kết quả phân tích
 analysis_cache = {}  # link chuẩn hoá -> (thời điểm, kết quả)
 hits = {}      # ip -> [timestamp, ...]
+warm_hits = {}  # ip -> [timestamp, ...] (giới hạn riêng cho việc "làm nóng" link)
+info_cache = {}    # link chuẩn hoá -> {"t", "info", "error", "event"}: thông tin link đã đọc, dùng lại cho lần tải
+result_cache = {}  # (link chuẩn hoá, kiểu tải) -> job_id: dùng lại file đã tải xong hoặc tác vụ đang chạy
+INFO_TTL = int(os.environ.get("INFO_TTL", "600"))
 lock = threading.Lock()
 slots = threading.Semaphore(MAX_CONCURRENT)
 analyze_slots = threading.Semaphore(MAX_ANALYZE_CONCURRENT)
@@ -299,6 +433,14 @@ def cleanup_loop():
                 hits[ip] = [t for t in hits[ip] if now - t < RATE_WINDOW]
                 if not hits[ip]:
                     del hits[ip]
+            for ip in list(warm_hits):
+                warm_hits[ip] = [t for t in warm_hits[ip] if now - t < RATE_WINDOW]
+                if not warm_hits[ip]:
+                    del warm_hits[ip]
+            for k in [k for k, e in info_cache.items() if now - e["t"] > INFO_TTL]:
+                del info_cache[k]
+            for k in [k for k, jid in result_cache.items() if jid not in jobs]:
+                del result_cache[k]
 
 
 threading.Thread(target=cleanup_loop, daemon=True).start()
@@ -501,7 +643,54 @@ def _fps(stream):
         return 0.0
 
 
-def normalize_video(path: Path) -> Path:
+def moov_first(path: Path) -> bool:
+    """True nếu moov (chỉ mục phát) nằm trước mdat: file phát/đăng ngay được, không cần đóng gói lại."""
+    try:
+        total = path.stat().st_size
+        with open(path, "rb") as f:
+            pos = 0
+            while pos + 8 <= total:
+                f.seek(pos)
+                hdr = f.read(8)
+                if len(hdr) < 8:
+                    break
+                size, typ = int.from_bytes(hdr[:4], "big"), hdr[4:8]
+                if size == 1:
+                    size = int.from_bytes(f.read(8), "big")
+                elif size == 0:
+                    size = total - pos
+                if typ == b"moov":
+                    return True
+                if typ == b"mdat":
+                    return False
+                if size < 8:
+                    break
+                pos += size
+    except OSError:
+        pass
+    return False
+
+
+def _src_ok(src) -> bool:
+    """Thông tin định dạng mà yt-dlp đã biết có cho thấy file chắc chắn đúng chuẩn không (khỏi phải ffprobe)."""
+    if not src:
+        return False
+    v, a = str(src.get("vcodec") or "").lower(), str(src.get("acodec") or "").lower()
+    fps, w, h = src.get("fps"), src.get("width"), src.get("height")
+    if not (v.startswith("avc") or v.startswith("h264")):
+        return False
+    if not (a.startswith("mp4a") or a.startswith("aac")):
+        return False
+    if not isinstance(fps, (int, float)) or fps > 30.5:
+        return False
+    if not (isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0):
+        return False
+    if max(w, h) > 1920 or w % 2 or h % 2:
+        return False
+    return src.get("dynamic_range") in (None, "SDR")
+
+
+def normalize_video(path: Path, src=None) -> Path:
     """Đưa video về chuẩn dễ đăng lên TikTok/Facebook/Instagram:
     MP4, H.264 (yuv420p), AAC, tối đa 30 fps, cạnh dài tối đa 1920, kích thước chẵn,
     bỏ metadata, moov atom ở đầu file. Video đã đúng chuẩn chỉ được đóng gói lại (rất nhanh).
@@ -510,20 +699,29 @@ def normalize_video(path: Path) -> Path:
         return path
     final = path.with_suffix(".mp4")
     tmp = path.with_name(path.stem + ".tmp.mp4")
+    known_ok = path.suffix.lower() == ".mp4" and _src_ok(src)
+    if known_ok and moov_first(path):
+        return path  # đã đúng chuẩn và sẵn sàng phát: không chạy ffprobe/ffmpeg, tiết kiệm CPU và thời gian
     try:
-        v, a, dur = probe_media(path)
-        if not v:
-            return path
-        fps = _fps(v)
-        w, h = int(v.get("width") or 0), int(v.get("height") or 0)
-        ok_video = (
-            v.get("codec_name") == "h264"
-            and v.get("pix_fmt") in (None, "yuv420p")
-            and fps <= 30.5
-            and max(w, h) <= 1920
-            and w % 2 == 0 and h % 2 == 0
-        )
-        ok_audio = a is None or a.get("codec_name") == "aac"
+        if known_ok:
+            ok_video = ok_audio = True  # chỉ cần chuyển moov lên đầu file (đóng gói lại, không mã hoá)
+            w = h = 0
+            fps = 0.0
+            dur = 0.0
+        else:
+            v, a, dur = probe_media(path)
+            if not v:
+                return path
+            fps = _fps(v)
+            w, h = int(v.get("width") or 0), int(v.get("height") or 0)
+            ok_video = (
+                v.get("codec_name") == "h264"
+                and v.get("pix_fmt") in (None, "yuv420p")
+                and fps <= 30.5
+                and max(w, h) <= 1920
+                and w % 2 == 0 and h % 2 == 0
+            )
+            ok_audio = a is None or a.get("codec_name") == "aac"
         cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(path),
                "-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-sn", "-dn"]
         if ok_video:
@@ -566,6 +764,47 @@ def pick_choice(rec, mode):
     return next((i for i in ids if i != "audio"), None)
 
 
+def _is_multi(url):
+    return (urlparse(url).hostname or "").lower().endswith("instagram.com")  # bài nhiều ảnh/video
+
+
+def extract_cached(url, wait=True):
+    """Đọc thông tin link đúng MỘT lần và nhớ INFO_TTL giây. Ai đến sau (kể cả lúc người dùng bấm Tải xuống
+    khi link đang được 'làm nóng') sẽ dùng lại kết quả hoặc chờ kết quả đang đọc dở, không đọc lại."""
+    key = norm_url(url)
+    with lock:
+        e = info_cache.get(key)
+        if e and time.time() - e["t"] > INFO_TTL:
+            e = None
+        owner = e is None
+        if owner:
+            if len(info_cache) > 300:
+                for k in sorted(info_cache, key=lambda k: info_cache[k]["t"])[:50]:
+                    info_cache.pop(k, None)
+            e = {"t": time.time(), "info": None, "error": None, "event": threading.Event()}
+            info_cache[key] = e
+    if owner:
+        opts = {"quiet": True, "no_warnings": True, "noprogress": True, "socket_timeout": 15, "retries": 2,
+                "check_formats": False, "cachedir": False, "skip_download": True, "ignore_no_formats_error": True,
+                "noplaylist": not _is_multi(url)}
+        if _is_multi(url):
+            opts["playlistend"] = 10
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                e["info"] = ydl.extract_info(url, download=False)
+        except Exception as ex:  # noqa: BLE001
+            e["error"] = str(ex)
+        finally:
+            e["event"].set()
+            if e["error"]:
+                with lock:
+                    if info_cache.get(key) is e:
+                        info_cache.pop(key, None)  # lỗi không nhớ lại: lần sau thử lại từ đầu
+    elif wait:
+        e["event"].wait(timeout=150)
+    return e
+
+
 def download_quick(url, d: Path, mode, job):
     """Đọc link và tải trong MỘT lượt yt-dlp (không phân tích riêng rồi đọc lại lần hai).
     Thông tin xem trước (tiêu đề, ảnh) được ghi vào job ngay khi đọc xong link."""
@@ -581,6 +820,7 @@ def download_quick(url, d: Path, mode, job):
         if is_blocked(info.get("webpage_url") or "") or is_blocked(info.get("original_url") or ""):
             reason["msg"] = "Nội dung này đã bị chặn theo yêu cầu của chủ sở hữu."
             return reason["msg"]
+        job["src"] = {k: info.get(k) for k in ("vcodec", "acodec", "fps", "width", "height", "dynamic_range", "ext")}
         if "title" not in job:
             thumb = info.get("thumbnail")
             job.update(
@@ -591,7 +831,7 @@ def download_quick(url, d: Path, mode, job):
             )
         return None
 
-    multi = (urlparse(url).hostname or "").lower().endswith("instagram.com")  # bài nhiều ảnh/video
+    multi = _is_multi(url)
     opts = {
         "outtmpl": str(d / "%(extractor)s_%(id)s.%(ext)s"),
         "noplaylist": not multi,
@@ -604,7 +844,7 @@ def download_quick(url, d: Path, mode, job):
         "fragment_retries": 2,
         "check_formats": False,
         "cachedir": False,
-        "concurrent_fragment_downloads": 4,
+        "concurrent_fragment_downloads": 6,
         "max_filesize": MAX_MB * 1024 * 1024,
         "match_filter": match,
     }
@@ -623,9 +863,19 @@ def download_quick(url, d: Path, mode, job):
             opts["format"] = "bv*+ba/b" if HAS_FFMPEG else "b"
         if HAS_FFMPEG:
             opts["merge_output_format"] = "mp4"
+    entry = extract_cached(url)
+    if entry["error"] and entry["info"] is None:
+        reason["error"] = entry["error"]  # lỗi đã rõ từ lần đọc đầu (riêng tư, đã xoá...): không đọc lại lần hai
+        return reason
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
-            ydl.download([url])
+            if entry["info"] is not None:
+                try:
+                    ydl.process_ie_result(copy.deepcopy(entry["info"]), download=True)  # dùng lại thông tin đã đọc
+                except Exception:  # noqa: BLE001
+                    ydl.download([url])  # thông tin có thể đã cũ (link hết hạn): đọc lại một lần
+            else:
+                ydl.download([url])
     except Exception as e:  # noqa: BLE001
         reason["error"] = str(e)
     return reason
@@ -651,8 +901,9 @@ def run_quick(job_id, url, mode):
                 )
             if NORMALIZE and mode != "audio":
                 job["stage"] = "convert"
+                src = job.get("src") if len(files) == 1 else None
                 for f in files:
-                    normalize_video(f)
+                    normalize_video(f, src)
                 files = [f for f in d.rglob("*") if f.is_file()]
             if len(files) > 1:
                 z = d / "media.zip"
@@ -710,6 +961,9 @@ def inject_globals():
         "CONTACT_EMAIL": CONTACT_EMAIL,
         "PLATFORMS": PLATFORMS,
         "TOOL_PAGES": TOOL_PAGES,
+        "TUTORIALS": TUTORIALS,
+        "FAQS": FAQS,
+        "YEAR": time.localtime().tm_year,
         "PROMOS": PROMOS if PROMO_ENABLED else None,
         "LEGAL_UPDATED": LEGAL_UPDATED,
     }
@@ -778,6 +1032,19 @@ def ad_image(key):
     return send_file(f, mimetype="image/webp", max_age=86400)
 
 
+@app.get("/huong-dan/<slug>")
+def tutorial(slug):
+    t = next((x for x in TUTORIALS if x["slug"] == slug), None)
+    if not t:
+        abort(404)
+    return render_template("tutorial.html", active=None, t=t)
+
+
+@app.get("/hoi-dap")
+def faq():
+    return render_template("faq.html", active=None)
+
+
 @app.get("/dieu-khoan")
 def terms():
     return render_template("terms.html", active=None)
@@ -806,7 +1073,7 @@ def robots():
 
 @app.get("/sitemap.xml")
 def sitemap():
-    paths = [p["slug"] for p in PLATFORMS.values()] + [t["slug"] for t in TOOL_PAGES.values()] + LEGAL_PATHS
+    paths = [p["slug"] for p in PLATFORMS.values()] + [t["slug"] for t in TOOL_PAGES.values()] + LEGAL_PATHS + ["/huong-dan/" + t["slug"] for t in TUTORIALS]
     root = request.url_root.rstrip("/")
     items = "".join(f"<url><loc>{root}{p}</loc></url>" for p in paths)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
@@ -885,6 +1152,55 @@ def start_job(rec, choice):
     return job_id
 
 
+@app.after_request
+def compress(resp):
+    """Nén gzip trang web và JSON: tải trang nhanh hơn trên mạng di động."""
+    if (resp.status_code == 200 and not resp.direct_passthrough and "Content-Encoding" not in resp.headers
+            and "gzip" in request.headers.get("Accept-Encoding", "")
+            and resp.mimetype in ("text/html", "application/json", "application/xml", "text/plain")):
+        data = resp.get_data()
+        if len(data) > 1024:
+            resp.set_data(gzip.compress(data, 5))
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Vary"] = "Accept-Encoding"
+    return resp
+
+
+def warm_ok(ip):
+    now = time.time()
+    with lock:
+        arr = [t for t in warm_hits.get(ip, []) if now - t < RATE_WINDOW]
+        if len(arr) >= RATE_LIMIT * 2:
+            warm_hits[ip] = arr
+            return False
+        arr.append(now)
+        warm_hits[ip] = arr
+        return True
+
+
+def _warm_worker(url):
+    if not analyze_slots.acquire(blocking=False):  # máy đang bận: bỏ qua, không xếp hàng
+        return
+    try:
+        extract_cached(url, wait=False)
+    except Exception:  # noqa: BLE001
+        pass
+    finally:
+        analyze_slots.release()
+
+
+@app.post("/api/warm")
+def api_warm():
+    """Làm nóng: đọc trước thông tin link ngay khi người dùng dán, để lúc bấm Tải xuống không phải chờ đọc link."""
+    data = request.get_json(silent=True) or {}
+    url = (data.get("url") or "").strip()[:2000]
+    platform = PLATFORMS.get(data.get("platform"), PLATFORMS["all"])
+    if not url_allowed(url, platform["domains"]) or is_blocked(url) or not warm_ok(request.remote_addr or "unknown"):
+        return jsonify(ok=False)
+    threading.Thread(target=_warm_worker, args=(url,), daemon=True).start()
+    return jsonify(ok=True)
+
+
 @app.post("/api/quick")
 def api_quick():
     """Một bước: kiểm tra nhanh rồi trả về mã tác vụ ngay; việc đọc link và tải chạy nền."""
@@ -895,10 +1211,19 @@ def api_quick():
     mode = data.get("mode") if data.get("mode") in ("best", "720", "audio") else "best"
     if mode == "audio" and not HAS_FFMPEG:
         return err("Máy chủ chưa hỗ trợ xuất MP3.", 422)
+    key = (norm_url(url), mode)
+    with lock:
+        old_id = result_cache.get(key)
+        old = jobs.get(old_id) if old_id else None
+        if old and (old["status"] in ("queued", "running")
+                    or (old["status"] == "done" and Path(old["file"]).exists() and time.time() - old["created"] < TTL - 120)):
+            return jsonify(job_id=old_id)  # cùng link, cùng kiểu: dùng lại tác vụ đang chạy hoặc file vừa tải xong
     job_id = uuid.uuid4().hex
     d = BASE / job_id
     d.mkdir(parents=True)
     jobs[job_id] = {"status": "queued", "stage": "queued", "dir": d, "created": time.time()}
+    with lock:
+        result_cache[key] = job_id
     threading.Thread(target=run_quick, args=(job_id, url, mode), daemon=True).start()
     return jsonify(job_id=job_id)
 

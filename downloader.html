@@ -74,28 +74,35 @@
   </div>
 </section>
 
-{% if request.path == '/' %}
-<section class="band">
-  <div class="wrap">
-    <h2>Chọn nơi bạn muốn lưu video</h2>
-    <div class="plats">
-      <a class="plat" style="--c:#1877f2" href="/tai-video-facebook">
-        <b>Facebook</b><span>Video và Reels Facebook công khai.</span><u>Mở trang Facebook</u>
-      </a>
-      <a class="plat" style="--c:#e1306c" href="/tai-video-instagram">
-        <b>Instagram</b><span>Video, Reels và ảnh Instagram công khai.</span><u>Mở trang Instagram</u>
-      </a>
-      <a class="plat" style="--c:#00b5ad" href="/tai-video-tiktok">
-        <b>TikTok</b><span>Video TikTok, hoặc chỉ lấy âm thanh MP3.</span><u>Mở trang TikTok</u>
-      </a>
-    </div>
-  </div>
-</section>
-{% endif %}
+
 {% endblock %}
 
-{% block content %}
-{% if PROMOS %}
+{% block main %}
+<div class="wrap">
+  <section class="sec" id="cach-su-dung">
+    <h2>Cách sử dụng</h2>
+    <p class="notice">Hãy tôn trọng bản quyền. Chỉ tải nội dung mà bạn có quyền lưu giữ. Việc sử dụng {{ SITE_NAME }} đồng nghĩa với việc bạn đồng ý với <a href="/dieu-khoan">Điều khoản sử dụng</a>.</p>
+    <ol class="how">
+      <li>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+        <b>1. Sao chép liên kết</b>
+        <p>Mở bài đăng trên Facebook, Instagram hoặc TikTok, bấm Chia sẻ rồi Sao chép liên kết.</p>
+      </li>
+      <li>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/></svg></span>
+        <b>2. Dán liên kết</b>
+        <p>Bấm nút Dán hoặc dán link vào ô, rồi chọn bản tải: video tốt nhất, video nhẹ 720p hoặc chỉ MP3.</p>
+      </li>
+      <li>
+        <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></span>
+        <b>3. Tải xuống</b>
+        <p>Tick ô cam kết và bấm Tải xuống. File tự lưu về máy khi xử lý xong.</p>
+      </li>
+    </ol>
+    <p style="margin-top:20px">Cần hướng dẫn chi tiết hơn? Xem trang <a href="/huong-dan">Hướng dẫn</a>.</p>
+  </section>
+
+  {% if PROMOS %}
 <section aria-label="Quảng cáo">
   <div class="ad-banners" role="region" aria-roledescription="carousel" aria-label="Quảng cáo">
     <div class="adc-track" tabindex="0">
@@ -137,16 +144,29 @@
 </div>
 </section>
 {% endif %}
-<section class="sec">
-  <h2>Hai bước để lưu {{ p.howto }}</h2>
-  <ol class="steps">
-    <li><b>Sao chép link</b><p>Trong ứng dụng hoặc trình duyệt, mở bài đăng, bấm Chia sẻ rồi Sao chép liên kết.</p></li>
-    <li><b>Dán và bấm Tải xuống</b><p>Bấm Dán, tick ô cam kết rồi bấm Tải xuống. File tự lưu về máy khi xử lý xong.</p></li>
-  </ol>
-  <p style="margin-top:20px">Cần hướng dẫn chi tiết hơn? Xem trang <a href="/huong-dan">Hướng dẫn</a>.</p>
-</section>
+</div>
 
-<section class="sec">
+{% if request.path == '/' %}
+<section class="band">
+  <div class="wrap">
+    <h2>Chọn nơi bạn muốn lưu video</h2>
+    <div class="plats">
+      <a class="plat" style="--c:#1877f2" href="/tai-video-facebook">
+        <b>Facebook</b><span>Video và Reels Facebook công khai.</span><u>Mở trang Facebook</u>
+      </a>
+      <a class="plat" style="--c:#e1306c" href="/tai-video-instagram">
+        <b>Instagram</b><span>Video, Reels và ảnh Instagram công khai.</span><u>Mở trang Instagram</u>
+      </a>
+      <a class="plat" style="--c:#00b5ad" href="/tai-video-tiktok">
+        <b>TikTok</b><span>Video TikTok, hoặc chỉ lấy âm thanh MP3.</span><u>Mở trang TikTok</u>
+      </a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<div class="wrap">
+  <section class="sec">
   <h2>Bạn nhận được gì ở {{ SITE_NAME }}</h2>
   <ul class="feat">
     <li><b>Một bước, tự lưu</b><span>Dán link, bấm Tải xuống, file tự tải về máy.</span></li>
@@ -158,32 +178,27 @@
   </ul>
 </section>
 
-<section class="sec more">
+  <section class="sec">
+    <h2>Hướng dẫn hữu ích</h2>
+    <div class="tiles">
+      {% for t in TUTORIALS %}<a href="/huong-dan/{{ t.slug }}"><b>{{ t.title }}</b><span>{{ t.short }}</span></a>{% endfor %}
+    </div>
+  </section>
+
+  <section class="sec more">
   <h2>Công cụ khác</h2>
   {% for t in TOOL_PAGES.values() if t.slug != request.path %}<a href="{{ t.slug }}">{{ t.name }}</a>{% endfor %}
   <a href="/huong-dan">Hướng dẫn sử dụng</a>
 </section>
 
-<section class="sec">
-  <h2>Câu hỏi thường gặp</h2>
-  <details><summary>Dịch vụ này có miễn phí không?</summary>
-    <p>Có, bạn không cần tạo tài khoản hay cài phần mềm.</p></details>
-  <details><summary>Video tải về được lưu ở đâu? Làm sao để thấy trong Thư viện hoặc Ảnh?</summary>
-    <p><b>Android:</b> file nằm trong thư mục Tải xuống (Download), bạn mở ứng dụng Tệp để tìm, nhiều máy cũng hiện ở album "Download" trong Thư viện.</p>
-    <p><b>iPhone:</b> Safari lưu file vào ứng dụng Tệp, mục Tải xuống. Mở file, bấm nút chia sẻ rồi chọn Lưu video để đưa vào Ảnh.</p></details>
-  <details><summary>Đăng video lên TikTok, Facebook, Instagram có bị báo lỗi không?</summary>
-    <p>{{ SITE_NAME }} lưu video thành MP4 chuẩn (hình H.264, tiếng AAC, tối đa 30 khung hình/giây) nên thường đăng được ngay. Nếu nền tảng vẫn báo lỗi, hãy thử chọn "Video nhẹ 720p" khi tải, hoặc mở video bằng CapCut và xuất lại 1080p, 30 fps.</p></details>
-  <details><summary>Tại sao có video phải chờ lâu hơn?</summary>
-    <p>Video đã đúng chuẩn thì lưu gần như ngay. Video dùng mã hoá khác hoặc 60 khung hình/giây cần được chuyển về chuẩn trên, mất thêm từ vài chục giây. Video quá dài sẽ được giữ nguyên bản gốc để không làm chậm hệ thống.</p></details>
-  <details><summary>Tại sao link của tôi không tải được?</summary>
-    <p>Thường do bài đăng ở chế độ riêng tư, đã bị xoá, yêu cầu đăng nhập, quá dài hoặc quá nặng so với giới hạn. Chúng tôi chỉ hỗ trợ nội dung công khai.</p></details>
-  <details><summary>Có tải được video riêng tư không?</summary>
-    <p>Không. {{ SITE_NAME }} chỉ hỗ trợ nội dung công khai và không yêu cầu bạn đăng nhập hay cung cấp tài khoản.</p></details>
-  <details><summary>File có bị lưu trên máy chủ không?</summary>
-    <p>Chúng tôi không lưu trữ nội dung. File chỉ tồn tại tạm thời để bạn tải về và tự động bị xoá sau 15 phút.</p></details>
-  <details><summary>Tôi có được đăng lại nội dung đã tải không?</summary>
-    <p>Chỉ khi bạn là chủ sở hữu hoặc được chủ sở hữu cho phép. Xem thêm <a href="/dieu-khoan">Điều khoản sử dụng</a>. Nếu bạn là chủ sở hữu và muốn chặn nội dung của mình, hãy dùng trang <a href="/go-noi-dung">Yêu cầu gỡ nội dung</a>.</p></details>
-</section>
+  <section class="sec">
+    <h2>Câu hỏi thường gặp</h2>
+    {% for q, a in FAQS[:5] %}
+    <details><summary>{{ q }}</summary><p>{{ a|safe }}</p></details>
+    {% endfor %}
+    <a class="allfaq" href="/hoi-dap">Xem tất cả câu hỏi thường gặp</a>
+  </section>
+</div>
 {% endblock %}
 
 {% block scripts %}
@@ -206,19 +221,30 @@ function setBusy(b) { $("go").disabled = b; $("go").textContent = b ? "Đang x�
 function resetAll() {
   $("result").textContent = ""; msg("");
   $("preview").hidden = true; $("again").hidden = true;
-  $("url").value = ""; setBusy(false); $("url").focus();
+  $("url").value = ""; warmed = ""; setBusy(false); $("url").focus();
 }
 
 $("paste").onclick = async () => {
   try {
     const t = (await navigator.clipboard.readText() || "").trim();
-    if (t) { $("url").value = t; msg(""); }
+    if (t) { $("url").value = t; msg(""); warm(); }
     else msg("Bộ nhớ tạm đang trống, hãy sao chép link trước.", "err");
   } catch (e) {
     msg("Trình duyệt không cho dán tự động. Hãy nhấn giữ vào ô và chọn Dán.", "err");
   }
 };
-$("clear").onclick = () => { $("url").value = ""; $("url").focus(); };
+$("clear").onclick = () => { $("url").value = ""; warmed = ""; $("url").focus(); };
+
+// Làm nóng: đọc trước thông tin link ngay khi dán, để lúc bấm Tải xuống đỡ phải chờ
+let warmed = "", warmTimer = null;
+function looksSupported(u) { return /^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|fb\.watch|fb\.com|instagram\.com|tiktok\.com)\//i.test(u); }
+function warm() {
+  const u = $("url").value.trim();
+  if (!u || u === warmed || !looksSupported(u)) return;
+  warmed = u;
+  fetch("/api/warm", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url: u, platform: PLATFORM})}).catch(() => {});
+}
+$("url").addEventListener("input", () => { clearTimeout(warmTimer); warmTimer = setTimeout(warm, 500); });
 
 $("go").onclick = async () => {
   const url = $("url").value.trim();
@@ -226,8 +252,9 @@ $("go").onclick = async () => {
   if (!$("agree").checked) return msg("Bạn cần tick vào ô cam kết.", "err");
   let token = "";
   if (USE_TS) {
-    token = window.turnstile ? turnstile.getResponse() : "";
-    if (!token) return msg("Vui lòng hoàn thành bước xác minh.", "err");
+    if (!window.turnstile) return msg("Chưa tải được bước xác minh. Hãy tắt trình chặn quảng cáo hoặc mở bằng Chrome hoặc Safari rồi thử lại.", "err");
+    token = turnstile.getResponse();
+    if (!token) return msg("Vui lòng hoàn thành bước xác minh ở phía trên nút Tải xuống.", "err");
   }
   const mode = document.querySelector("input[name=mode]:checked").value;
   setBusy(true);
@@ -263,7 +290,7 @@ function showPreview(j) {
   $("preview").hidden = false;
 }
 
-async function poll(id) {
+async function poll(id, n = 0) {
   try {
     const r = await fetch("/api/status/" + id);
     const j = await r.json();
@@ -288,7 +315,7 @@ async function poll(id) {
               : j.status === "queued" ? "Đang xếp hàng..."
               : j.title ? "Đang tải video..." : "Đang đọc link...";
       msg(t + " Vui lòng không đóng tab này.", "info");
-      setTimeout(() => poll(id), 1000);
+      setTimeout(() => poll(id, n + 1), n < 10 ? 400 : 1000);  // hỏi dày hơn ở những giây đầu để file về ngay khi xong
     }
   } catch (e) {
     msg("Mất kết nối, hãy thử lại.", "err"); setBusy(false);
