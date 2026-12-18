@@ -31,7 +31,6 @@ from flask import Flask, Response, abort, jsonify, render_template, request, sen
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__, template_folder=".")
-app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("MAX_REQUEST_MB", "1")) * 1024 * 1024
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # lấy IP thật khi chạy sau Nginx/Cloudflare
 
 # ---------------- Cấu hình ----------------
@@ -49,9 +48,8 @@ NORMALIZE = os.environ.get("NORMALIZE", "1") == "1"  # chuẩn hoá video về M
 NORMALIZE_MAX_SEC = int(os.environ.get("NORMALIZE_MAX_SEC", "120"))  # video dài hơn thì bỏ qua mã hoá lại (nặng CPU)
 NORMALIZE_TIMEOUT = int(os.environ.get("NORMALIZE_TIMEOUT", "200"))  # tối đa bao lâu cho bước chuẩn hoá (giây)
 PREFER_H264 = os.environ.get("PREFER_H264", "1") == "1"  # ưu tiên bản H.264 khi chọn định dạng
-YTDLP_IMPERSONATE = os.environ.get("YTDLP_IMPERSONATE", "chrome").strip()  # Instagram có thể yêu cầu browser fingerprint
 
-SITE_NAME = os.environ.get("SITE_NAME", "DOWLOADFREE")
+SITE_NAME = os.environ.get("SITE_NAME", "TaiVideo")
 SITE_SLUG = re.sub(r"[^a-z0-9]+", "", SITE_NAME.lower()) or "video"  # tiền tố tên file tải về
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "lienhe@example.com")
 LEGAL_UPDATED = os.environ.get("LEGAL_UPDATED", "25/11/2026")
@@ -467,7 +465,6 @@ def analyze_ytdlp(url):
         "skip_download": True,
         "socket_timeout": 15,
         "retries": 1,
-        "impersonate": YTDLP_IMPERSONATE or None,
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -527,41 +524,19 @@ def analyze_ytdlp(url):
     }
 
 
-def instagram_error_hint(message):
-    """Chuẩn hoá lỗi Instagram thành hướng dẫn rõ ràng; không tìm cách vượt xác thực."""
-    text = (message or "").lower()
-    if any(x in text for x in ("rate-limit", "rate limit", "rate_limit", "too many requests", "429", "exceeded the rate-limit")):
-        return ("Instagram đang giới hạn số yêu cầu ẩn danh từ máy chủ DOWLOADFREE. "
-                "Đây không phải lỗi link. Vui lòng chờ một thời gian rồi thử lại; "
-                "nếu vẫn lỗi, hãy tải nội dung bằng chức năng chính thức của Instagram.")
-    if any(x in text for x in ("redirected to the login", "login required", "requires login", "log in", "login", "checkpoint", "challenge", "401", "403")):
-        return ("Instagram yêu cầu đăng nhập hoặc xác minh để xem nội dung này. "
-                "DOWLOADFREE chỉ hỗ trợ bài đăng công khai mà máy chủ có thể truy cập "
-                "khi chưa đăng nhập; công cụ không vượt qua xác thực hay quyền riêng tư.")
-    if any(x in text for x in ("private", "not found", "does not exist", "404")):
-        return "Không tìm thấy bài đăng công khai. Link có thể sai, đã bị xoá hoặc nội dung không công khai."
-    return ""
-
-
 def analyze_gallery(url):
     try:
         r = subprocess.run(
             [sys.executable, "-m", "gallery_dl", "-g", "--range", "1-30", url],
-            capture_output=True, text=True, timeout=45,
+            capture_output=True, text=True, timeout=60,
         )
-    except subprocess.TimeoutExpired:
-        raise UserError("Instagram phản hồi quá lâu. Vui lòng thử lại sau.")
     except Exception:  # noqa: BLE001
-        raise UserError("Không thể kiểm tra link Instagram lúc này. Vui lòng thử lại sau.")
+        raise UserError("Không phân tích được link này.")
     urls = [l.strip() for l in r.stdout.splitlines() if l.strip().startswith("http")]
     if not urls:
-        detail = (r.stderr or "") + "\n" + (r.stdout or "")
-        hint = instagram_error_hint(detail)
-        if hint:
-            raise UserError(hint)
         raise UserError(
-            "Không tìm thấy nội dung tải được. Hãy kiểm tra bài đăng còn tồn tại và được công khai. "
-            "Nếu Instagram đang giới hạn máy chủ, vui lòng thử lại sau."
+            "Không tìm thấy nội dung tải được. Link có thể riêng tư, đã bị xoá, "
+            "cần đăng nhập hoặc nền tảng đang chặn."
         )
     first = urls[0]
     is_img = any(ext in first.lower().split("?")[0] for ext in (".jpg", ".jpeg", ".png", ".webp"))
@@ -588,20 +563,9 @@ def analyze(url):
         return analyze_ytdlp(url)
     except UserError:
         raise
-    except Exception as ex:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         if want_gallery(url):
-            # Thử đúng một extractor dự phòng cho bài Instagram công khai.
-            # Một số bài mà yt-dlp không phân tích được vẫn có thể được gallery-dl đọc.
-            # Nếu nền tảng thực sự yêu cầu đăng nhập/xác minh, analyze_gallery sẽ trả thông báo phù hợp.
-            try:
-                return analyze_gallery(url)
-            except UserError:
-                raise
-            except Exception:
-                hint = instagram_error_hint(str(ex))
-                if hint:
-                    raise UserError(hint)
-                raise
+            return analyze_gallery(url)
         raise UserError(
             "Không phân tích được link này. Link có thể riêng tư, đã bị xoá "
             "hoặc nền tảng đang chặn máy chủ. Hãy thử lại sau ít phút."
@@ -618,7 +582,6 @@ def try_ytdlp(url, d: Path, choice, multi):
         "restrictfilenames": True,
         "socket_timeout": 20,
         "retries": 2,
-        "impersonate": YTDLP_IMPERSONATE or None,
         "max_filesize": MAX_MB * 1024 * 1024,
         "match_filter": yt_dlp.utils.match_filter_func(f"duration <=? {MAX_DURATION}"),
     }
@@ -650,27 +613,12 @@ def try_ytdlp(url, d: Path, choice, multi):
 def try_gallerydl(url, d: Path):
     try:
         r = subprocess.run(
-            [sys.executable, "-m", "gallery_dl", "--no-mtime", "--range", "1-30", "-d", str(d), url],
-            capture_output=True, text=True, timeout=180,
+            [sys.executable, "-m", "gallery_dl", "--range", "1-30", "-d", str(d), url],
+            capture_output=True, text=True, timeout=120,
         )
-        return r.returncode == 0, (r.stderr or r.stdout or "").strip()[-1200:]
+        return r.returncode == 0, (r.stderr or r.stdout)
     except Exception as e:  # noqa: BLE001
         return False, str(e)
-
-
-def completed_download_files(directory: Path):
-    """Bỏ qua file rỗng và file tải dở, tránh báo thành công với .part/.ytdl."""
-    partial_suffixes = (".part", ".ytdl", ".temp", ".tmp", ".aria2")
-    found = []
-    for f in directory.rglob("*"):
-        if not f.is_file() or f.name.endswith(partial_suffixes):
-            continue
-        try:
-            if f.stat().st_size > 0:
-                found.append(f)
-        except OSError:
-            continue
-    return found
 
 
 VIDEO_EXT = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
@@ -848,7 +796,6 @@ def extract_cached(url, wait=True):
     if owner:
         opts = {"quiet": True, "no_warnings": True, "noprogress": True, "socket_timeout": 15, "retries": 2,
                 "check_formats": False, "cachedir": False, "skip_download": True, "ignore_no_formats_error": True,
-                "impersonate": YTDLP_IMPERSONATE or None,
                 "noplaylist": not _is_multi(url)}
         if _is_multi(url):
             opts["playlistend"] = 10
@@ -908,7 +855,6 @@ def download_quick(url, d: Path, mode, job):
         "check_formats": False,
         "cachedir": False,
         "concurrent_fragment_downloads": 6,
-        "impersonate": YTDLP_IMPERSONATE or None,
         "max_filesize": MAX_MB * 1024 * 1024,
         "match_filter": match,
     }
@@ -952,23 +898,16 @@ def run_quick(job_id, url, mode):
         job.update(status="running", stage="download")
         try:
             reason = download_quick(url, d, mode, job)
-            files = completed_download_files(d)
-            gallery_error = ""
-            # Instagram: thử gallery-dl đúng một lần nếu yt-dlp không tạo được file.
-            # Đây là extractor dự phòng cho nội dung công khai, không dùng cookie hay vượt xác thực.
-            if want_gallery(url) and mode != "audio" and not files:
-                for f in list(d.rglob("*")):
-                    if f.is_file() and f.name.endswith((".part", ".ytdl", ".temp", ".tmp", ".aria2")):
-                        f.unlink(missing_ok=True)
-                ok, gallery_error = try_gallerydl(url, d)
-                files = completed_download_files(d)
+            files = [f for f in d.rglob("*") if f.is_file()]
+            if not files and mode != "audio" and want_gallery(url):
+                job.setdefault("title", "Bài đăng ảnh")
+                try_gallerydl(url, d)
+                files = [f for f in d.rglob("*") if f.is_file()]
             if not files:
-                detail = gallery_error or reason.get("error") or reason.get("msg")
-                hint = instagram_error_hint(detail) if want_gallery(url) else ""
                 raise RuntimeError(
-                    hint or "Không tải được nội dung này. Có thể link riêng tư, đã bị xoá, "
-                    "nền tảng đang giới hạn truy cập hoặc định dạng không được hỗ trợ. "
-                    "Hãy kiểm tra link công khai và thử lại sau."
+                    reason.get("msg")
+                    or "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
+                       f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn."
                 )
             if NORMALIZE and mode != "audio":
                 job["stage"] = "convert"
@@ -991,59 +930,37 @@ def run_quick(job_id, url, mode):
 
 
 def run_job(job_id, rec, choice):
-    """Tải nội dung theo extractor đã phân tích; có dự phòng Instagram công khai."""
     job = jobs[job_id]
     d: Path = job["dir"]
     with slots:
         job["status"] = "running"
         job["stage"] = "download"
         try:
-            download_error = ""
             if rec["kind"] == "gallery":
-                ok, download_error = try_gallerydl(rec["url"], d)
-                files = completed_download_files(d)
-                # Nếu gallery-dl tải lỗi hoặc không tạo file, thử yt-dlp một lần.
-                if not files:
-                    ok2, err2 = try_ytdlp(rec["url"], d, choice, rec["multi"])
-                    download_error = "\n".join(x for x in (download_error, err2) if x)
-                    files = completed_download_files(d)
+                try_gallerydl(rec["url"], d)
             else:
-                ok, download_error = try_ytdlp(rec["url"], d, choice, rec["multi"])
-                files = completed_download_files(d)
-                # Instagram: thử gallery-dl đúng một lần nếu yt-dlp không tạo file.
-                if want_gallery(rec["url"]) and choice != "audio" and not files:
-                    ok2, err2 = try_gallerydl(rec["url"], d)
-                    download_error = "\n".join(x for x in (download_error, err2) if x)
-                    files = completed_download_files(d)
-
-            if not files:
-                hint = instagram_error_hint(download_error) if want_gallery(rec["url"]) else ""
-                raise RuntimeError(
-                    hint or (download_error[-500:] if download_error else
-                    "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
-                    f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn.")
-                )
-
-            # Chỉ xử lý các file hoàn chỉnh, tránh đóng gói file .part/.ytdl.
+                try_ytdlp(rec["url"], d, choice, rec["multi"])
             if NORMALIZE and choice != "audio" and rec["kind"] == "ytdlp":
                 job["stage"] = "convert"
-                for f in files:
+                for f in [f for f in d.rglob("*") if f.is_file()]:
                     normalize_video(f)
-                files = completed_download_files(d)
-
+            files = [f for f in d.rglob("*") if f.is_file()]
+            if not files:
+                raise RuntimeError(
+                    "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
+                    f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn."
+                )
             if len(files) > 1:
                 z = d / "media.zip"
                 with zipfile.ZipFile(z, "w") as zf:
                     for f in files:
-                        if f != z:
-                            zf.write(f, f.relative_to(d))
+                        zf.write(f, f.relative_to(d))
                 result = z
             else:
                 result = files[0]
-            job.update(status="done", file=str(result),
-                       filename=f"{SITE_SLUG}_{result.stem}{result.suffix.lower()}")
+            job.update(status="done", file=str(result), filename=f"{SITE_SLUG}_{result.stem}{result.suffix.lower()}")
         except Exception as e:  # noqa: BLE001
-            job.update(status="error", message=str(e)[:500])
+            job.update(status="error", message=str(e)[:300])
 
 
 # ---------------- Trang web ----------------
@@ -1214,36 +1131,15 @@ def robots():
 def sitemap():
     paths = [p["slug"] for p in PLATFORMS.values()] + [t["slug"] for t in TOOL_PAGES.values()] + LEGAL_PATHS + ["/huong-dan/" + t["slug"] for t in TUTORIALS]
     root = request.url_root.rstrip("/")
-    from xml.sax.saxutils import escape
-    items = "".join(f"<url><loc>{escape(root + p)}</loc></url>" for p in dict.fromkeys(paths))
+    items = "".join(f"<url><loc>{root}{p}</loc></url>" for p in paths)
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
     return Response(xml, mimetype="application/xml")
 
 
-@app.errorhandler(404)
-def not_found(_error):
-    return render_template("error.html", code=404, heading="Không tìm thấy trang",
-                           message="Địa chỉ bạn truy cập không tồn tại hoặc đã được thay đổi."), 404
-
-
-@app.errorhandler(500)
-def server_error(_error):
-    return render_template("error.html", code=500, heading="Hệ thống đang gặp sự cố",
-                           message="Vui lòng thử lại sau ít phút. Nếu lỗi tiếp diễn, hãy liên hệ với chúng tôi."), 500
-
-
 @app.after_request
 def security_headers(resp):
-    # Headers an toàn cơ bản; HSTS chỉ bật khi request thực sự chạy HTTPS.
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
-    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    if request.is_secure:
-        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-    if request.path.startswith("/api/"):
-        resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
 
