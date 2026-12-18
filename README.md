@@ -1,4 +1,4 @@
-# DOWLOADFREE – bản hoàn thiện V5
+# DOWLOADFREE – bản V9 khôi phục extractor dự phòng Instagram
 
 ## Thành phần
 - Flask web app: `app.py`
@@ -42,4 +42,4 @@ python -m py_compile app.py
 
 
 ## Xử lý lỗi Instagram và giới hạn truy cập
-Bản này bổ sung `curl-cffi` và cấu hình yt-dlp dùng `impersonate=chrome` theo mặc định để cải thiện khả năng truy xuất bài đăng công khai. Nếu Instagram yêu cầu đăng nhập, xác minh hoặc giới hạn IP máy chủ, công cụ vẫn có thể không tải được; không có cách bảo đảm tải mọi liên kết. Không dùng cookie cá nhân hoặc tìm cách vượt quyền riêng tư/đăng nhập.
+Bản V9 giữ cấu hình `curl-cffi` và `impersonate=chrome`, đồng thời khôi phục một lần thử dự phòng bằng `gallery-dl` khi `yt-dlp` không đọc/tải được Instagram. Một số bài công khai có thể hoạt động lại nếu hai extractor có kết quả khác nhau. Nếu Instagram thực sự yêu cầu đăng nhập, xác minh hoặc giới hạn IP máy chủ, công cụ vẫn không thể tải; không dùng cookie cá nhân hoặc tìm cách vượt quyền riêng tư/đăng nhập.

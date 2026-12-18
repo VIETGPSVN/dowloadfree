@@ -590,12 +590,18 @@ def analyze(url):
         raise
     except Exception as ex:  # noqa: BLE001
         if want_gallery(url):
-            hint = instagram_error_hint(str(ex))
-            # Không gọi thêm extractor khi Instagram đã trả login/rate-limit; việc thử dồn
-            # nhiều extractor chỉ tạo thêm yêu cầu và có thể kéo dài thời gian bị giới hạn.
-            if hint:
-                raise UserError(hint)
-            return analyze_gallery(url)
+            # Thử đúng một extractor dự phòng cho bài Instagram công khai.
+            # Một số bài mà yt-dlp không phân tích được vẫn có thể được gallery-dl đọc.
+            # Nếu nền tảng thực sự yêu cầu đăng nhập/xác minh, analyze_gallery sẽ trả thông báo phù hợp.
+            try:
+                return analyze_gallery(url)
+            except UserError:
+                raise
+            except Exception:
+                hint = instagram_error_hint(str(ex))
+                if hint:
+                    raise UserError(hint)
+                raise
         raise UserError(
             "Không phân tích được link này. Link có thể riêng tư, đã bị xoá "
             "hoặc nền tảng đang chặn máy chủ. Hãy thử lại sau ít phút."
@@ -948,17 +954,16 @@ def run_quick(job_id, url, mode):
             reason = download_quick(url, d, mode, job)
             files = completed_download_files(d)
             gallery_error = ""
-            # Instagram: dự phòng bằng gallery-dl nếu yt-dlp lỗi hoặc không tạo ra file hoàn chỉnh.
-            restricted_ig = bool(instagram_error_hint(reason.get("error") or reason.get("msg")))
-            if want_gallery(url) and mode != "audio" and not files and not restricted_ig:
-                # Chỉ dùng extractor dự phòng khi lỗi không phải login/rate-limit.
+            # Instagram: thử gallery-dl đúng một lần nếu yt-dlp không tạo được file.
+            # Đây là extractor dự phòng cho nội dung công khai, không dùng cookie hay vượt xác thực.
+            if want_gallery(url) and mode != "audio" and not files:
                 for f in list(d.rglob("*")):
                     if f.is_file() and f.name.endswith((".part", ".ytdl", ".temp", ".tmp", ".aria2")):
                         f.unlink(missing_ok=True)
                 ok, gallery_error = try_gallerydl(url, d)
                 files = completed_download_files(d)
             if not files:
-                detail = reason.get("error") or reason.get("msg") or gallery_error
+                detail = gallery_error or reason.get("error") or reason.get("msg")
                 hint = instagram_error_hint(detail) if want_gallery(url) else ""
                 raise RuntimeError(
                     hint or "Không tải được nội dung này. Có thể link riêng tư, đã bị xoá, "
