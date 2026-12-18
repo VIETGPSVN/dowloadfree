@@ -527,19 +527,41 @@ def analyze_ytdlp(url):
     }
 
 
+def instagram_error_hint(message):
+    """Chuẩn hoá lỗi Instagram thành hướng dẫn rõ ràng; không tìm cách vượt xác thực."""
+    text = (message or "").lower()
+    if any(x in text for x in ("rate-limit", "rate limit", "rate_limit", "too many requests", "429", "exceeded the rate-limit")):
+        return ("Instagram đang giới hạn số yêu cầu ẩn danh từ máy chủ DOWLOADFREE. "
+                "Đây không phải lỗi link. Vui lòng chờ một thời gian rồi thử lại; "
+                "nếu vẫn lỗi, hãy tải nội dung bằng chức năng chính thức của Instagram.")
+    if any(x in text for x in ("redirected to the login", "login required", "requires login", "log in", "login", "checkpoint", "challenge", "401", "403")):
+        return ("Instagram yêu cầu đăng nhập hoặc xác minh để xem nội dung này. "
+                "DOWLOADFREE chỉ hỗ trợ bài đăng công khai mà máy chủ có thể truy cập "
+                "khi chưa đăng nhập; công cụ không vượt qua xác thực hay quyền riêng tư.")
+    if any(x in text for x in ("private", "not found", "does not exist", "404")):
+        return "Không tìm thấy bài đăng công khai. Link có thể sai, đã bị xoá hoặc nội dung không công khai."
+    return ""
+
+
 def analyze_gallery(url):
     try:
         r = subprocess.run(
             [sys.executable, "-m", "gallery_dl", "-g", "--range", "1-30", url],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, timeout=45,
         )
+    except subprocess.TimeoutExpired:
+        raise UserError("Instagram phản hồi quá lâu. Vui lòng thử lại sau.")
     except Exception:  # noqa: BLE001
-        raise UserError("Không phân tích được link này.")
+        raise UserError("Không thể kiểm tra link Instagram lúc này. Vui lòng thử lại sau.")
     urls = [l.strip() for l in r.stdout.splitlines() if l.strip().startswith("http")]
     if not urls:
+        detail = (r.stderr or "") + "\n" + (r.stdout or "")
+        hint = instagram_error_hint(detail)
+        if hint:
+            raise UserError(hint)
         raise UserError(
-            "Không tìm thấy nội dung tải được. Link có thể riêng tư, đã bị xoá, "
-            "cần đăng nhập hoặc nền tảng đang chặn."
+            "Không tìm thấy nội dung tải được. Hãy kiểm tra bài đăng còn tồn tại và được công khai. "
+            "Nếu Instagram đang giới hạn máy chủ, vui lòng thử lại sau."
         )
     first = urls[0]
     is_img = any(ext in first.lower().split("?")[0] for ext in (".jpg", ".jpeg", ".png", ".webp"))
@@ -566,8 +588,13 @@ def analyze(url):
         return analyze_ytdlp(url)
     except UserError:
         raise
-    except Exception:  # noqa: BLE001
+    except Exception as ex:  # noqa: BLE001
         if want_gallery(url):
+            hint = instagram_error_hint(str(ex))
+            # Không gọi thêm extractor khi Instagram đã trả login/rate-limit; việc thử dồn
+            # nhiều extractor chỉ tạo thêm yêu cầu và có thể kéo dài thời gian bị giới hạn.
+            if hint:
+                raise UserError(hint)
             return analyze_gallery(url)
         raise UserError(
             "Không phân tích được link này. Link có thể riêng tư, đã bị xoá "
@@ -638,15 +665,6 @@ def completed_download_files(directory: Path):
         except OSError:
             continue
     return found
-
-
-def instagram_error_hint(message):
-    text = (message or "").lower()
-    if any(x in text for x in ("login", "log in", "empty media response", "challenge", "checkpoint", "401", "403", "429", "rate-limit", "rate limit")):
-        return ("Instagram đang yêu cầu xác minh/đăng nhập hoặc tạm giới hạn yêu cầu từ máy chủ. "
-                "Hãy thử lại sau; bài đăng phải xem được công khai khi chưa đăng nhập. "
-                "DOWLOADFREE không hỗ trợ vượt khóa riêng tư hay cơ chế xác thực.")
-    return ""
 
 
 VIDEO_EXT = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
@@ -824,6 +842,7 @@ def extract_cached(url, wait=True):
     if owner:
         opts = {"quiet": True, "no_warnings": True, "noprogress": True, "socket_timeout": 15, "retries": 2,
                 "check_formats": False, "cachedir": False, "skip_download": True, "ignore_no_formats_error": True,
+                "impersonate": YTDLP_IMPERSONATE or None,
                 "noplaylist": not _is_multi(url)}
         if _is_multi(url):
             opts["playlistend"] = 10
@@ -930,8 +949,9 @@ def run_quick(job_id, url, mode):
             files = completed_download_files(d)
             gallery_error = ""
             # Instagram: dự phòng bằng gallery-dl nếu yt-dlp lỗi hoặc không tạo ra file hoàn chỉnh.
-            if want_gallery(url) and mode != "audio" and not files:
-                # Chỉ xóa file tải dở, không xóa file hoàn chỉnh đã tải được.
+            restricted_ig = bool(instagram_error_hint(reason.get("error") or reason.get("msg")))
+            if want_gallery(url) and mode != "audio" and not files and not restricted_ig:
+                # Chỉ dùng extractor dự phòng khi lỗi không phải login/rate-limit.
                 for f in list(d.rglob("*")):
                     if f.is_file() and f.name.endswith((".part", ".ytdl", ".temp", ".tmp", ".aria2")):
                         f.unlink(missing_ok=True)

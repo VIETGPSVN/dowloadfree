@@ -41,5 +41,5 @@ python -m py_compile app.py
 ```
 
 
-## Khắc phục lỗi Instagram
+## Xử lý lỗi Instagram và giới hạn truy cập
 Bản này bổ sung `curl-cffi` và cấu hình yt-dlp dùng `impersonate=chrome` theo mặc định để cải thiện khả năng truy xuất bài đăng công khai. Nếu Instagram yêu cầu đăng nhập, xác minh hoặc giới hạn IP máy chủ, công cụ vẫn có thể không tải được; không có cách bảo đảm tải mọi liên kết. Không dùng cookie cá nhân hoặc tìm cách vượt quyền riêng tư/đăng nhập.
