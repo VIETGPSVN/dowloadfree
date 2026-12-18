@@ -991,37 +991,59 @@ def run_quick(job_id, url, mode):
 
 
 def run_job(job_id, rec, choice):
+    """Tải nội dung theo extractor đã phân tích; có dự phòng Instagram công khai."""
     job = jobs[job_id]
     d: Path = job["dir"]
     with slots:
         job["status"] = "running"
         job["stage"] = "download"
         try:
+            download_error = ""
             if rec["kind"] == "gallery":
-                try_gallerydl(rec["url"], d)
+                ok, download_error = try_gallerydl(rec["url"], d)
+                files = completed_download_files(d)
+                # Nếu gallery-dl tải lỗi hoặc không tạo file, thử yt-dlp một lần.
+                if not files:
+                    ok2, err2 = try_ytdlp(rec["url"], d, choice, rec["multi"])
+                    download_error = "\n".join(x for x in (download_error, err2) if x)
+                    files = completed_download_files(d)
             else:
-                try_ytdlp(rec["url"], d, choice, rec["multi"])
+                ok, download_error = try_ytdlp(rec["url"], d, choice, rec["multi"])
+                files = completed_download_files(d)
+                # Instagram: thử gallery-dl đúng một lần nếu yt-dlp không tạo file.
+                if want_gallery(rec["url"]) and choice != "audio" and not files:
+                    ok2, err2 = try_gallerydl(rec["url"], d)
+                    download_error = "\n".join(x for x in (download_error, err2) if x)
+                    files = completed_download_files(d)
+
+            if not files:
+                hint = instagram_error_hint(download_error) if want_gallery(rec["url"]) else ""
+                raise RuntimeError(
+                    hint or (download_error[-500:] if download_error else
+                    "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
+                    f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn.")
+                )
+
+            # Chỉ xử lý các file hoàn chỉnh, tránh đóng gói file .part/.ytdl.
             if NORMALIZE and choice != "audio" and rec["kind"] == "ytdlp":
                 job["stage"] = "convert"
-                for f in [f for f in d.rglob("*") if f.is_file()]:
+                for f in files:
                     normalize_video(f)
-            files = [f for f in d.rglob("*") if f.is_file()]
-            if not files:
-                raise RuntimeError(
-                    "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
-                    f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn."
-                )
+                files = completed_download_files(d)
+
             if len(files) > 1:
                 z = d / "media.zip"
                 with zipfile.ZipFile(z, "w") as zf:
                     for f in files:
-                        zf.write(f, f.relative_to(d))
+                        if f != z:
+                            zf.write(f, f.relative_to(d))
                 result = z
             else:
                 result = files[0]
-            job.update(status="done", file=str(result), filename=f"{SITE_SLUG}_{result.stem}{result.suffix.lower()}")
+            job.update(status="done", file=str(result),
+                       filename=f"{SITE_SLUG}_{result.stem}{result.suffix.lower()}")
         except Exception as e:  # noqa: BLE001
-            job.update(status="error", message=str(e)[:300])
+            job.update(status="error", message=str(e)[:500])
 
 
 # ---------------- Trang web ----------------
