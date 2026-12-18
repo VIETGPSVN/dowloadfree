@@ -1,32 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Yêu cầu gỡ nội dung | {{ SITE_NAME }}{% endblock %}
-{% block desc %}Chủ sở hữu quyền có thể yêu cầu {{ SITE_NAME }} chặn link nội dung vi phạm bản quyền hoặc quyền riêng tư.{% endblock %}
+{% block title %}Yêu cầu gỡ hoặc chặn nội dung | {{ SITE_NAME }}{% endblock %}
+{% block desc %}Hướng dẫn chủ sở hữu nội dung gửi yêu cầu xem xét, gỡ hoặc chặn liên kết trên {{ SITE_NAME }}.{% endblock %}
 {% block content %}
-{# LƯU Ý CHO QUẢN TRỊ VIÊN: khi nhận yêu cầu hợp lệ, thêm link/tài khoản vào file blocked_urls.txt (không cần khởi động lại). #}
 <article class="legal">
-<h1>Yêu cầu gỡ nội dung</h1>
-<p class="sub">Dành cho chủ sở hữu quyền tác giả, quyền hình ảnh hoặc người đại diện hợp pháp.</p>
-
-<p>{{ SITE_NAME }} không lưu trữ video hay ảnh: mọi file chỉ tồn tại tạm thời và bị xoá sau khoảng 15 phút. Tuy nhiên, nếu bạn là chủ sở hữu và không muốn nội dung của mình có thể được tải qua Dịch vụ, chúng tôi sẵn sàng <b>chặn link hoặc tài khoản</b> đó để không thể tải thông qua {{ SITE_NAME }}.</p>
-
-<h2>Cách gửi yêu cầu</h2>
-<p>Gửi email đến <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a> với tiêu đề "Yêu cầu gỡ nội dung" và các thông tin sau:</p>
-<ol>
-  <li>Họ tên, đơn vị (nếu có) và thông tin liên hệ của bạn.</li>
-  <li>Đường link cụ thể của nội dung cần chặn trên nền tảng gốc (hoặc link trang cá nhân nếu muốn chặn toàn bộ tài khoản).</li>
-  <li>Mô tả ngắn về quyền của bạn đối với nội dung (ví dụ: bạn là tác giả, người xuất hiện trong video, hoặc đại diện của chủ sở hữu).</li>
-  <li>Bằng chứng chứng minh quyền của bạn, nếu có (ví dụ: link tài khoản chính thức, giấy tờ uỷ quyền).</li>
-  <li>Tuyên bố rằng thông tin bạn cung cấp là chính xác và bạn gửi yêu cầu với thiện chí.</li>
-</ol>
-
-<h2>Chúng tôi sẽ làm gì</h2>
-<ul>
-  <li>Xác nhận đã nhận yêu cầu và xem xét trong vòng khoảng 3 ngày làm việc.</li>
-  <li>Với yêu cầu hợp lệ, link hoặc tài khoản được thêm vào danh sách chặn; từ đó người dùng không thể phân tích hoặc tải nội dung đó qua {{ SITE_NAME }}.</li>
-  <li>Có thể liên hệ lại nếu cần bổ sung thông tin.</li>
-</ul>
-
-<h2>Lưu ý</h2>
-<p>Việc chặn trên {{ SITE_NAME }} không xoá nội dung khỏi nền tảng gốc. Để gỡ hẳn nội dung, bạn cần báo cáo trực tiếp với Facebook, Instagram, TikTok hoặc nền tảng đăng tải. Yêu cầu sai sự thật hoặc cố ý lạm dụng có thể bị từ chối.</p>
+  <h1>Yêu cầu gỡ hoặc chặn nội dung</h1>
+  <p class="sub">Dành cho chủ sở hữu quyền hoặc người đại diện hợp pháp.</p>
+  <p>{{ SITE_NAME }} không khuyến khích việc tải hoặc sử dụng nội dung trái phép. Nếu bạn cho rằng một liên kết đang bị sử dụng vi phạm quyền của mình, vui lòng gửi yêu cầu để chúng tôi xem xét.</p>
+  <h2>Thông tin cần chuẩn bị</h2>
+  <ol>
+    <li>URL đầy đủ của bài đăng hoặc nội dung cần xem xét.</li>
+    <li>Mô tả nội dung và quyền mà bạn sở hữu hoặc đại diện.</li>
+    <li>Thông tin liên hệ để chúng tôi phản hồi.</li>
+    <li>Tuyên bố thiện chí rằng thông tin cung cấp là chính xác và bạn có quyền gửi yêu cầu.</li>
+  </ol>
+  <h2>Cách gửi yêu cầu</h2>
+  {% if CONTACT_EMAIL and CONTACT_EMAIL != "lienhe@example.com" %}
+  <p>Gửi email đến <a href="mailto:{{ CONTACT_EMAIL }}?subject=Yeu%20cau%20go%20noi%20dung">{{ CONTACT_EMAIL }}</a> với tiêu đề “Yêu cầu gỡ/chặn nội dung”, kèm các thông tin nêu trên.</p>
+  {% else %}
+  <p>Địa chỉ email tiếp nhận yêu cầu chưa được cấu hình. Quản trị viên cần thiết lập biến môi trường <code>CONTACT_EMAIL</code> trước khi công bố website chính thức.</p>
+  {% endif %}
+  <h2>Quy trình xử lý</h2>
+  <p>Chúng tôi có thể yêu cầu thông tin bổ sung để xác minh, tạm thời chặn liên kết trong thời gian xem xét hoặc từ chối yêu cầu không đầy đủ/có dấu hiệu không hợp lệ. Việc gửi yêu cầu không đồng nghĩa với việc nội dung đã được gỡ ngay lập tức.</p>
+  <h2>Lưu ý về dữ liệu cá nhân</h2>
+  <p>Chỉ cung cấp thông tin cần thiết để xác minh yêu cầu. Không gửi mật khẩu, mã OTP hoặc dữ liệu cá nhân nhạy cảm không liên quan. Xem thêm <a href="/chinh-sach-rieng-tu">Chính sách quyền riêng tư</a>.</p>
+  <p>Cần hỗ trợ khác? Truy cập trang <a href="/lien-he">Liên hệ</a>.</p>
 </article>
 {% endblock %}

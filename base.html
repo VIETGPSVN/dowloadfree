@@ -101,12 +101,12 @@
   .cf-turnstile { margin-top:14px; }
 
   /* Banner đầu trang */
-  .hero { background:var(--hero); color:#fff; padding:44px 0 52px; }
+  .hero { background:var(--hero); color:#fff; padding:30px 0 32px; }
   .hero-grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:36px; align-items:center; }
-  .hero h1 { font-size:clamp(2rem,4.6vw,3rem); max-width:15em; margin-bottom:14px; }
-  .hero .lead { color:rgba(255,255,255,.88); max-width:34em; margin:0 0 24px; font-size:1.05rem; }
+  .hero h1 { font-size:clamp(1.9rem,4.2vw,2.7rem); max-width:15em; margin-bottom:10px; }
+  .hero .lead { color:rgba(255,255,255,.88); max-width:34em; margin:0 0 18px; font-size:1.02rem; }
   .tool { background:var(--card); color:var(--text); border-radius:20px; padding:22px; box-shadow:0 22px 44px -20px rgba(4,8,70,.7); }
-  .trust { list-style:none; margin:20px 0 0; padding:0; display:grid; gap:6px; color:rgba(255,255,255,.92); font-size:.95rem; }
+  .trust { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:6px; color:rgba(255,255,255,.92); font-size:.95rem; }
   .trust li::before { content:"\2713"; display:inline-block; width:22px; height:22px; margin-right:10px; border-radius:50%; background:var(--lemon); color:var(--on-lemon); font-weight:800; font-size:.8rem; line-height:22px; text-align:center; }
   .limits { margin:14px 0 0; font-size:.85rem; color:rgba(255,255,255,.75); max-width:40em; }
   .hero-art { display:flex; justify-content:center; }
@@ -119,8 +119,38 @@
   @keyframes fill { from { transform:scaleX(0); } to { transform:scaleX(.8); } }
   @keyframes pop { from { opacity:0; } to { opacity:1; } }
 
+  /* Thanh quảng cáo trên cùng */
+  .topad { background:#0b1030; color:#fff; font-size:.88rem; }
+  .topad[hidden] { display:none; }
+  .topad-in { display:flex; align-items:center; gap:12px; min-height:40px; padding-top:4px; padding-bottom:4px; }
+  .topad .ad-tag { flex:none; font-size:.7rem; font-weight:700; padding:1px 8px; color:#c9cffa; border:1px solid rgba(255,255,255,.35); border-radius:999px; }
+  .topad-msgs { position:relative; flex:1; min-width:0; height:30px; }
+  .topad-msg { position:absolute; inset:0; display:flex; align-items:center; gap:10px; color:#fff; text-decoration:none; opacity:0; transform:translateY(8px); transition:opacity .4s ease, transform .4s ease; pointer-events:none; white-space:nowrap; }
+  .topad-msg.on { opacity:1; transform:none; pointer-events:auto; }
+  .topad-msg b { flex:none; color:var(--ac); font-family:var(--display); font-weight:800; }
+  .topad-msg span { min-width:0; overflow:hidden; text-overflow:ellipsis; color:#e6e9ff; }
+  .topad-msg .t-short { display:none; }
+  .topad-msg em { flex:none; margin-left:auto; font-style:normal; background:var(--lemon); color:#12172b; font-weight:800; font-size:.82rem; padding:4px 14px; border-radius:999px; }
+  .topad-msg:hover em { filter:brightness(.96); }
+  .topad-msg:hover span { text-decoration:underline; }
+  .topad-x { display:grid; place-items:center; flex:none; width:30px; height:30px; padding:0; border-radius:50%; background:transparent; color:#c9cffa; border:0; font-size:1.15rem; line-height:1; }
+  .topad-x:hover { background:rgba(255,255,255,.12); }
+  .topad :focus-visible, .toolad :focus-visible { outline-color:#ffe14d; }
+  @media (prefers-reduced-motion: reduce) { .topad-msg { transition:none; } }
+  @media (max-width:520px) {
+    .topad { font-size:.84rem; }
+    .topad-in { gap:6px; padding-left:12px; padding-right:8px; }
+    .topad-x { width:26px; height:26px; }
+    .topad .ad-tag { font-size:.65rem; padding:1px 7px; }
+    .topad-msg .t-long { display:none; }
+    .topad-msg .t-short { display:inline; }
+    .topad-msg em { background:none; color:var(--lemon); font-size:1.5rem; padding:0 4px; line-height:1; margin-left:auto; }
+    .topad-msg em { font-size:0; }
+    .topad-msg em::after { content:"\203A"; font-size:1.6rem; }
+  }
+
   /* Quảng cáo: dải banner trượt ngang (máy tính) và thẻ chữ vuốt ngang (điện thoại) */
-  .ad-banners { margin-top:28px; }
+  .ad-banners { margin-top:24px; }
   .ad-banners.off { display:none; }
   .adc-track { display:flex; align-items:flex-start; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; transition:height .35s ease; }
   .adc-track::-webkit-scrollbar { display:none; }
@@ -131,7 +161,9 @@
   .adb-cta a.ad-btn { padding:9px 18px; }
   .adb-cta a.ad-ghost { color:var(--text); border-color:var(--line); padding:7px 16px; }
   .adb-cta a.ad-ghost:hover { background:var(--mist); }
-  .adb-cta a.ad-tel { color:var(--muted); }
+  .adb-cta a.ad-call { gap:8px; }
+  .adb-cta .lg { display:inline; }
+  @media (max-width:520px) { .adb-cta .lg { display:none; } }
   .adb :focus-visible { outline-color:var(--focus); }
   .adc-ctl { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:14px; }
   .adc-ctl button { display:grid; place-items:center; width:36px; height:36px; padding:0; border-radius:50%; background:var(--card); color:var(--text); border:2px solid var(--line); font:700 1rem/1 var(--display); }
@@ -161,6 +193,19 @@
   a.ad-ghost { border:2px solid rgba(255,255,255,.35); color:#fff; padding:9px 18px; border-radius:10px; font-weight:700; text-decoration:none; }
   a.ad-ghost:hover { background:rgba(255,255,255,.08); }
   a.ad-tel { color:#c9cffa; font-size:.9rem; }
+  .ad-cta { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .ad-cta a { text-align:center; white-space:nowrap; }
+  .ad-cta .ad-btn { grid-column:1 / -1; }
+  a.ad-call { display:flex; align-items:center; justify-content:center; gap:8px; }
+  a.ad-call svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* Thẻ quảng cáo hiện trong lúc chờ tải */
+  .toolad { margin-top:16px; padding:14px 16px 16px; border-radius:14px; background:#0b1030; color:#fff; border-left:6px solid var(--ac); display:grid; gap:6px; }
+  .toolad[hidden] { display:none; }
+  .toolad .ad-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .toolad .ad-name { font:800 1.35rem/1.1 var(--display); letter-spacing:-.02em; color:var(--ac); margin:2px 0 0; }
+  .toolad .ad-head { margin:0; color:#e6e9ff; font-weight:600; font-size:.95rem; }
+  .toolad .ad-cta { margin-top:6px; }
 
   /* Cách sử dụng: ba bước có biểu tượng */
   .notice { margin:0 0 24px; padding:12px 16px; border-left:4px solid var(--lemon); background:var(--card); border-radius:0 10px 10px 0; color:var(--muted); font-size:.95rem; }
@@ -232,8 +277,10 @@
     .hero-grid { grid-template-columns:1fr; }
     .hero-art { display:none; }
     .plats, ol.steps, ol.how, .tiles { grid-template-columns:1fr; }
-    .ad-banners { display:none; }
-    .ads { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:14px; margin-right:-20px; padding-right:20px; scrollbar-width:none; }
+    .adb-cta { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .adb-cta .ad-btn { grid-column:1 / -1; text-align:center; padding:12px 18px; }
+    .adb-cta a.ad-ghost { padding:10px 8px; white-space:nowrap; text-align:center; }
+    .ad-banners.off + .ads { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:14px; margin-right:-20px; padding-right:20px; scrollbar-width:none; }
     .ads::-webkit-scrollbar { display:none; }
     .ad { flex:0 0 86%; scroll-snap-align:start; }
     ul.feat { columns:1; }
@@ -254,6 +301,36 @@
 </style>
 </head>
 <body>
+{% if PROMOS %}
+<div class="topad" id="topad" role="region" aria-label="Quảng cáo">
+  <div class="wrap topad-in">
+    <span class="ad-tag">Quảng cáo</span>
+    <div class="topad-msgs">
+      {% for a in PROMOS %}
+      <a class="topad-msg{{ ' on' if loop.first else '' }}" style="--ac:{{ a.color }}" href="{{ a.url }}" target="_blank" rel="noopener sponsored" data-ad="{{ a.key }}:site:topbar"><b>{{ a.name }}</b><span class="t-long">{{ a.tagline }}</span><span class="t-short">{{ a.short }}</span><em>Xem ngay</em></a>
+      {% endfor %}
+    </div>
+    <button type="button" class="topad-x" id="topadx" aria-label="Ẩn quảng cáo">&times;</button>
+  </div>
+</div>
+<script>
+(function () {
+  var bar = document.getElementById("topad");
+  try { if (sessionStorage.getItem("topad-x") === "1") { bar.hidden = true; return; } } catch (e) {}
+  var msgs = [].slice.call(bar.querySelectorAll(".topad-msg")), i = 0, hold = false;
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function show(k) { msgs.forEach(function (m, j) { m.classList.toggle("on", j === k); m.inert = j !== k; }); i = k; }
+  show(0);
+  if (msgs.length > 1 && !reduce) setInterval(function () { if (!hold && !document.hidden) show((i + 1) % msgs.length); }, 6000);
+  ["mouseenter", "focusin"].forEach(function (t) { bar.addEventListener(t, function () { hold = true; }); });
+  ["mouseleave", "focusout"].forEach(function (t) { bar.addEventListener(t, function () { hold = false; }); });
+  document.getElementById("topadx").addEventListener("click", function () {
+    bar.hidden = true;
+    try { sessionStorage.setItem("topad-x", "1"); } catch (e) {}
+  });
+})();
+</script>
+{% endif %}
 <header class="top">
   <div class="wrap">
     <a class="brand" href="/" aria-label="{{ SITE_NAME }}, trang chủ">
@@ -355,6 +432,13 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { set(false); if (d) d.open = false; } });
   document.addEventListener("click", function (e) { if (d && d.open && !d.contains(e.target)) d.open = false; });
 })();
+// Đếm lượt bấm quảng cáo (không làm chậm việc mở link)
+document.addEventListener("click", function (e) {
+  var a = e.target.closest ? e.target.closest("[data-ad]") : null;
+  if (!a) return;
+  var p = a.getAttribute("data-ad").split(":");
+  try { navigator.sendBeacon("/api/adclick", new Blob([JSON.stringify({key: p[0], kind: p[1], slot: p[2]})], {type: "application/json"})); } catch (x) {}
+}, true);
 </script>
 {% block scripts %}{% endblock %}
 </body>

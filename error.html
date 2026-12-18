@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} – {{ heading }} | {{ SITE_NAME }}{% endblock %}
+{% block desc %}{{ heading }}.{% endblock %}
+{% block content %}
+<article class="legal">
+  <h1>{{ heading }}</h1>
+  <p class="sub">Mã lỗi {{ code }}</p>
+  <p>{{ message }}</p>
+  <p><a class="btn" href="/">Quay về trang chủ</a></p>
+</article>
+{% endblock %}

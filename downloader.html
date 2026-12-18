@@ -40,6 +40,7 @@
         </div>
         <div id="msg" class="info" role="status"></div>
         <div id="result"></div>
+        {% if PROMOS %}<aside class="toolad" id="toolad" hidden aria-label="Quảng cáo"></aside>{% endif %}
         <button id="again" class="ghost" hidden>Tải link khác</button>
       </div>
 
@@ -79,6 +80,49 @@
 
 {% block main %}
 <div class="wrap">
+  {% if PROMOS %}
+<section aria-label="Quảng cáo">
+  <div class="ad-banners" role="region" aria-roledescription="carousel" aria-label="Quảng cáo">
+    <div class="adc-track" tabindex="0">
+      {% for a in PROMOS %}
+      <figure class="adb" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} trên {{ loop.length }}">
+        <figcaption class="ad-tag">Quảng cáo</figcaption>
+        <a href="{{ a.url }}" target="_blank" rel="noopener sponsored" data-ad="{{ a.key }}:site:banner"><picture><source media="(max-width: 860px)" srcset="/ad/{{ a.key }}-m.webp" width="{{ a.img_m_w }}" height="{{ a.img_m_h }}"><img src="/ad/{{ a.key }}.webp" alt="{{ a.alt }}" width="{{ a.img_w }}" height="{{ a.img_h }}" loading="lazy" decoding="async" onerror="this.closest('.ad-banners').classList.add('off')"></picture></a>
+        <div class="adb-cta">
+          <a class="ad-btn" href="{{ a.url }}" target="_blank" rel="noopener sponsored" data-ad="{{ a.key }}:site:banner">{{ a.button }}</a>
+          <a class="ad-ghost" href="{{ a.zalo }}" target="_blank" rel="noopener sponsored" data-ad="{{ a.key }}:zalo:banner">Zalo<span class="lg"> tư vấn</span></a>
+          <a class="ad-ghost ad-call" href="tel:{{ a.tel }}" data-ad="{{ a.key }}:tel:banner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>Gọi {{ a.phone }}</a>
+        </div>
+      </figure>
+      {% endfor %}
+    </div>
+    {% if PROMOS|length > 1 %}
+    <div class="adc-ctl">
+      <button type="button" class="adc-prev" aria-label="Quảng cáo trước">&#8249;</button>
+      <div class="adc-dots">{% for a in PROMOS %}<button type="button" aria-label="Quảng cáo {{ loop.index }}: {{ a.name }}" aria-current="{{ 'true' if loop.first else 'false' }}"></button>{% endfor %}</div>
+      <button type="button" class="adc-next" aria-label="Quảng cáo tiếp theo">&#8250;</button>
+      <button type="button" class="adc-toggle" aria-label="Tạm dừng tự chạy">&#10074;&#10074;</button>
+    </div>
+    {% endif %}
+  </div>
+  <div class="ads">
+  {% for a in PROMOS %}
+  <article class="ad" style="--ac:{{ a.color }}">
+    <div class="ad-top"><span class="ad-tag">Quảng cáo</span>{% if a.badge %}<span class="ad-badge">{{ a.badge }}</span>{% endif %}</div>
+    <h3 class="ad-name">{{ a.name }}</h3>
+    <p class="ad-head">{{ a.headline }}</p>
+    <ul class="ad-pts">{% for p in a.points %}<li>{{ p }}</li>{% endfor %}</ul>
+    <div class="ad-cta">
+      <a class="ad-btn" href="{{ a.url }}" target="_blank" rel="noopener sponsored" data-ad="{{ a.key }}:site:card">{{ a.button }}</a>
+      <a class="ad-ghost" href="{{ a.zalo }}" target="_blank" rel="noopener sponsored" data-ad="{{ a.key }}:zalo:card">Zalo</a>
+      <a class="ad-ghost ad-call" href="tel:{{ a.tel }}" data-ad="{{ a.key }}:tel:card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>Gọi ngay</a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+</section>
+{% endif %}
+
   <section class="sec" id="cach-su-dung">
     <h2>Cách sử dụng</h2>
     <p class="notice">Hãy tôn trọng bản quyền. Chỉ tải nội dung mà bạn có quyền lưu giữ. Việc sử dụng {{ SITE_NAME }} đồng nghĩa với việc bạn đồng ý với <a href="/dieu-khoan">Điều khoản sử dụng</a>.</p>
@@ -102,48 +146,7 @@
     <p style="margin-top:20px">Cần hướng dẫn chi tiết hơn? Xem trang <a href="/huong-dan">Hướng dẫn</a>.</p>
   </section>
 
-  {% if PROMOS %}
-<section aria-label="Quảng cáo">
-  <div class="ad-banners" role="region" aria-roledescription="carousel" aria-label="Quảng cáo">
-    <div class="adc-track" tabindex="0">
-      {% for a in PROMOS %}
-      <figure class="adb" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} trên {{ loop.length }}">
-        <figcaption class="ad-tag">Quảng cáo</figcaption>
-        <a href="{{ a.url }}" target="_blank" rel="noopener sponsored"><img src="/ad/{{ a.key }}.webp" alt="{{ a.alt }}" width="{{ a.img_w }}" height="{{ a.img_h }}" loading="lazy" decoding="async" onerror="this.closest('.ad-banners').classList.add('off')"></a>
-        <div class="adb-cta">
-          <a class="ad-btn" href="{{ a.url }}" target="_blank" rel="noopener sponsored">{{ a.button }}</a>
-          <a class="ad-ghost" href="{{ a.zalo }}" target="_blank" rel="noopener sponsored">Zalo tư vấn</a>
-          <a class="ad-tel" href="tel:{{ a.tel }}">Hotline {{ a.phone }}</a>
-        </div>
-      </figure>
-      {% endfor %}
-    </div>
-    {% if PROMOS|length > 1 %}
-    <div class="adc-ctl">
-      <button type="button" class="adc-prev" aria-label="Quảng cáo trước">&#8249;</button>
-      <div class="adc-dots">{% for a in PROMOS %}<button type="button" aria-label="Quảng cáo {{ loop.index }}: {{ a.name }}" aria-current="{{ 'true' if loop.first else 'false' }}"></button>{% endfor %}</div>
-      <button type="button" class="adc-next" aria-label="Quảng cáo tiếp theo">&#8250;</button>
-      <button type="button" class="adc-toggle" aria-label="Tạm dừng tự chạy">&#10074;&#10074;</button>
-    </div>
-    {% endif %}
-  </div>
-  <div class="ads">
-  {% for a in PROMOS %}
-  <article class="ad" style="--ac:{{ a.color }}">
-    <div class="ad-top"><span class="ad-tag">Quảng cáo</span>{% if a.badge %}<span class="ad-badge">{{ a.badge }}</span>{% endif %}</div>
-    <h3 class="ad-name">{{ a.name }}</h3>
-    <p class="ad-head">{{ a.headline }}</p>
-    <ul class="ad-pts">{% for p in a.points %}<li>{{ p }}</li>{% endfor %}</ul>
-    <div class="ad-cta">
-      <a class="ad-btn" href="{{ a.url }}" target="_blank" rel="noopener sponsored">{{ a.button }}</a>
-      <a class="ad-ghost" href="{{ a.zalo }}" target="_blank" rel="noopener sponsored">Zalo tư vấn</a>
-    </div>
-    <a class="ad-tel" href="tel:{{ a.tel }}">Hotline {{ a.phone }}</a>
-  </article>
-  {% endfor %}
-</div>
-</section>
-{% endif %}
+
 </div>
 
 {% if request.path == '/' %}
@@ -217,10 +220,40 @@ function fmtDur(s) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 function resetTs() { if (USE_TS && window.turnstile) { try { turnstile.reset(); } catch (e) {} } }
+const ADS = {{ (PROMOS or [])|tojson }};
+function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+function adLink(a, href, cls, text, kind, ext) {
+  const l = mk("a", cls, text); l.href = href; l.setAttribute("data-ad", a.key + ":" + kind + ":tool");
+  if (ext) { l.target = "_blank"; l.rel = "noopener sponsored"; }
+  return l;
+}
+function showToolAd() {
+  const box = $("toolad");
+  if (!box || !ADS.length) return;
+  let n = 0;
+  try { n = parseInt(sessionStorage.getItem("adn") || "0", 10) || 0; sessionStorage.setItem("adn", String(n + 1)); } catch (e) {}
+  const a = ADS[n % ADS.length];
+  box.textContent = "";
+  box.style.setProperty("--ac", a.color);
+  const top = mk("div", "ad-top");
+  top.appendChild(mk("span", "ad-tag", "Quảng cáo"));
+  if (a.badge) top.appendChild(mk("span", "ad-badge", a.badge));
+  box.appendChild(top);
+  box.appendChild(mk("h3", "ad-name", a.name));
+  box.appendChild(mk("p", "ad-head", a.tagline));
+  const cta = mk("div", "ad-cta");
+  cta.appendChild(adLink(a, a.url, "ad-btn", a.button, "site", true));
+  cta.appendChild(adLink(a, a.zalo, "ad-ghost", "Zalo", "zalo", true));
+  const call = adLink(a, "tel:" + a.tel, "ad-ghost ad-call", "Gọi ngay", "tel", false);
+  cta.appendChild(call);
+  box.appendChild(cta);
+  box.hidden = false;
+}
 function setBusy(b) { $("go").disabled = b; $("go").textContent = b ? "Đang xử lý..." : "Tải xuống"; }
 function resetAll() {
   $("result").textContent = ""; msg("");
   $("preview").hidden = true; $("again").hidden = true;
+  if ($("toolad")) $("toolad").hidden = true;
   $("url").value = ""; warmed = ""; setBusy(false); $("url").focus();
 }
 
@@ -269,6 +302,7 @@ $("go").onclick = async () => {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "Có lỗi xảy ra.");
     msg("Đang đọc link và tải video. Vui lòng không đóng tab này...", "info");
+    showToolAd();
     poll(j.job_id);
   } catch (e) {
     msg(e.message, "err");

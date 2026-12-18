@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: dowloadfree
+    runtime: python
+    plan: free
+    buildCommand: apt-get update && apt-get install -y ffmpeg && pip install -r requirements.txt
+    startCommand: gunicorn -w 1 --threads 8 --timeout 240 --graceful-timeout 30 -b 0.0.0.0:$PORT app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SITE_NAME
+        value: DOWLOADFREE
+      - key: MAX_MB
+        value: 100
+      - key: MAX_DURATION
+        value: 900
+      - key: TTL
+        value: 900
+      - key: RATE_LIMIT
+        value: 10
+      - key: RATE_WINDOW
+        value: 600
+      - key: MAX_CONCURRENT
+        value: 2
+      - key: MAX_ANALYZE_CONCURRENT
+        value: 2
+      - key: NORMALIZE
+        value: "1"
+      - key: PROMO_ENABLED
+        value: "1"
+      - key: PROMO_VNAUTO_ENABLED
+        value: "1"
+      - key: PROMO_VIETGPS_ENABLED
+        value: "1"
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: TURNSTILE_SITE_KEY
+        sync: false
+      - key: TURNSTILE_SECRET
+        sync: false
+      - key: ADMIN_TOKEN
+        generateValue: true

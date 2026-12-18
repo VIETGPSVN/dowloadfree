@@ -10,6 +10,7 @@ Cấu hình qua biến môi trường, xem file .env.example.
 """
 import copy
 import gzip
+import hmac
 import json
 import os
 import re
@@ -30,6 +31,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request, sen
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app = Flask(__name__, template_folder=".")
+app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("MAX_REQUEST_MB", "1")) * 1024 * 1024
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # lấy IP thật khi chạy sau Nginx/Cloudflare
 
 # ---------------- Cấu hình ----------------
@@ -47,8 +49,9 @@ NORMALIZE = os.environ.get("NORMALIZE", "1") == "1"  # chuẩn hoá video về M
 NORMALIZE_MAX_SEC = int(os.environ.get("NORMALIZE_MAX_SEC", "120"))  # video dài hơn thì bỏ qua mã hoá lại (nặng CPU)
 NORMALIZE_TIMEOUT = int(os.environ.get("NORMALIZE_TIMEOUT", "200"))  # tối đa bao lâu cho bước chuẩn hoá (giây)
 PREFER_H264 = os.environ.get("PREFER_H264", "1") == "1"  # ưu tiên bản H.264 khi chọn định dạng
+YTDLP_IMPERSONATE = os.environ.get("YTDLP_IMPERSONATE", "chrome").strip()  # Instagram có thể yêu cầu browser fingerprint
 
-SITE_NAME = os.environ.get("SITE_NAME", "TaiVideo")
+SITE_NAME = os.environ.get("SITE_NAME", "DOWLOADFREE")
 SITE_SLUG = re.sub(r"[^a-z0-9]+", "", SITE_NAME.lower()) or "video"  # tiền tố tên file tải về
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "lienhe@example.com")
 LEGAL_UPDATED = os.environ.get("LEGAL_UPDATED", "25/11/2026")
@@ -74,9 +77,11 @@ _PROMO_DEFS = [
             "Chính hãng, lắp đặt tận nơi, giao COD toàn quốc",
         ],
         "badge": "Giảm 5% camera hành trình",
+        "tagline": "Camera hành trình, Android Box, định vị GPS chính hãng",
+        "short": "Camera hành trình",
         "button": "Xem sản phẩm", "url": "https://vnautostore.com/",
         "zalo": "https://zalo.me/0971141774", "phone": "0971 141 774", "tel": "0971141774",
-        "img_w": 1400, "img_h": 467,
+        "img_w": 1400, "img_h": 467, "img_m_w": 900, "img_m_h": 532,
         "alt": "VNAUTO, giải pháp công nghệ ô tô: camera hành trình, Android Box, định vị GPS, dịch vụ kỹ thuật. Hotline và Zalo 0971 141 774",
     },
     {
@@ -88,12 +93,19 @@ _PROMO_DEFS = [
             "Bảo hành chính hãng 12 tháng",
         ],
         "badge": "Lắp đặt miễn phí toàn quốc",
+        "tagline": "Định vị ô tô, xe máy, lắp đặt miễn phí toàn quốc",
+        "short": "Định vị GPS ô tô",
         "button": "Xem thiết bị", "url": "https://vietgps.com.vn/",
         "zalo": "https://zalo.me/84928066006", "phone": "0928 066 006", "tel": "0928066006",
-        "img_w": 1400, "img_h": 583,
+        "img_w": 1400, "img_h": 583, "img_m_w": 900, "img_m_h": 635,
         "alt": "VIETGPS, giải pháp giám sát phương tiện toàn diện: định vị ô tô, xe máy, xe tải. Hotline 0928 066 006",
     },
 ]
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")  # đặt để xem thống kê lượt bấm tại /thong-ke-quang-cao?token=...
+ad_clicks = {}   # (thương hiệu, loại, vị trí) -> số lượt bấm (mất khi máy chủ khởi động lại; mỗi lượt vẫn có dòng AD_CLICK trong Logs)
+ad_hits = {}     # ip -> [timestamp, ...]
+_AD_KINDS = ("site", "zalo", "tel")
+_AD_SLOTS = ("topbar", "banner", "card", "tool")
 PROMOS = []
 for _d in _PROMO_DEFS:
     if os.environ.get(f"PROMO_{_d['key'].upper()}_ENABLED", "1") != "1":
@@ -455,6 +467,7 @@ def analyze_ytdlp(url):
         "skip_download": True,
         "socket_timeout": 15,
         "retries": 1,
+        "impersonate": YTDLP_IMPERSONATE or None,
     }
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -572,6 +585,7 @@ def try_ytdlp(url, d: Path, choice, multi):
         "restrictfilenames": True,
         "socket_timeout": 20,
         "retries": 2,
+        "impersonate": YTDLP_IMPERSONATE or None,
         "max_filesize": MAX_MB * 1024 * 1024,
         "match_filter": yt_dlp.utils.match_filter_func(f"duration <=? {MAX_DURATION}"),
     }
@@ -603,12 +617,36 @@ def try_ytdlp(url, d: Path, choice, multi):
 def try_gallerydl(url, d: Path):
     try:
         r = subprocess.run(
-            [sys.executable, "-m", "gallery_dl", "--range", "1-30", "-d", str(d), url],
-            capture_output=True, text=True, timeout=120,
+            [sys.executable, "-m", "gallery_dl", "--no-mtime", "--range", "1-30", "-d", str(d), url],
+            capture_output=True, text=True, timeout=180,
         )
-        return r.returncode == 0, (r.stderr or r.stdout)
+        return r.returncode == 0, (r.stderr or r.stdout or "").strip()[-1200:]
     except Exception as e:  # noqa: BLE001
         return False, str(e)
+
+
+def completed_download_files(directory: Path):
+    """Bỏ qua file rỗng và file tải dở, tránh báo thành công với .part/.ytdl."""
+    partial_suffixes = (".part", ".ytdl", ".temp", ".tmp", ".aria2")
+    found = []
+    for f in directory.rglob("*"):
+        if not f.is_file() or f.name.endswith(partial_suffixes):
+            continue
+        try:
+            if f.stat().st_size > 0:
+                found.append(f)
+        except OSError:
+            continue
+    return found
+
+
+def instagram_error_hint(message):
+    text = (message or "").lower()
+    if any(x in text for x in ("login", "log in", "empty media response", "challenge", "checkpoint", "401", "403", "429", "rate-limit", "rate limit")):
+        return ("Instagram đang yêu cầu xác minh/đăng nhập hoặc tạm giới hạn yêu cầu từ máy chủ. "
+                "Hãy thử lại sau; bài đăng phải xem được công khai khi chưa đăng nhập. "
+                "DOWLOADFREE không hỗ trợ vượt khóa riêng tư hay cơ chế xác thực.")
+    return ""
 
 
 VIDEO_EXT = (".mp4", ".mkv", ".webm", ".mov", ".m4v")
@@ -845,6 +883,7 @@ def download_quick(url, d: Path, mode, job):
         "check_formats": False,
         "cachedir": False,
         "concurrent_fragment_downloads": 6,
+        "impersonate": YTDLP_IMPERSONATE or None,
         "max_filesize": MAX_MB * 1024 * 1024,
         "match_filter": match,
     }
@@ -888,16 +927,23 @@ def run_quick(job_id, url, mode):
         job.update(status="running", stage="download")
         try:
             reason = download_quick(url, d, mode, job)
-            files = [f for f in d.rglob("*") if f.is_file()]
-            if not files and mode != "audio" and want_gallery(url):
-                job.setdefault("title", "Bài đăng ảnh")
-                try_gallerydl(url, d)
-                files = [f for f in d.rglob("*") if f.is_file()]
+            files = completed_download_files(d)
+            gallery_error = ""
+            # Instagram: dự phòng bằng gallery-dl nếu yt-dlp lỗi hoặc không tạo ra file hoàn chỉnh.
+            if want_gallery(url) and mode != "audio" and not files:
+                # Chỉ xóa file tải dở, không xóa file hoàn chỉnh đã tải được.
+                for f in list(d.rglob("*")):
+                    if f.is_file() and f.name.endswith((".part", ".ytdl", ".temp", ".tmp", ".aria2")):
+                        f.unlink(missing_ok=True)
+                ok, gallery_error = try_gallerydl(url, d)
+                files = completed_download_files(d)
             if not files:
+                detail = reason.get("error") or reason.get("msg") or gallery_error
+                hint = instagram_error_hint(detail) if want_gallery(url) else ""
                 raise RuntimeError(
-                    reason.get("msg")
-                    or "Không tải được. Có thể link riêng tư, đã bị xoá, quá nặng "
-                       f"(giới hạn {MAX_MB} MB) hoặc nền tảng đang chặn."
+                    hint or "Không tải được nội dung này. Có thể link riêng tư, đã bị xoá, "
+                    "nền tảng đang giới hạn truy cập hoặc định dạng không được hỗ trợ. "
+                    "Hãy kiểm tra link công khai và thử lại sau."
                 )
             if NORMALIZE and mode != "audio":
                 job["stage"] = "convert"
@@ -1024,7 +1070,8 @@ def guide():
 
 @app.get("/ad/<key>.webp")
 def ad_image(key):
-    if key not in {d["key"] for d in _PROMO_DEFS}:
+    base_key = key[:-2] if key.endswith("-m") else key  # "-m" = bản cắt riêng cho điện thoại
+    if base_key not in {d["key"] for d in _PROMO_DEFS}:
         abort(404)
     f = APP_DIR / f"ad-{key}.webp"
     if not f.is_file():
@@ -1065,9 +1112,54 @@ def takedown():
     return render_template("takedown.html", active=None)
 
 
+@app.post("/api/adclick")
+def api_adclick():
+    """Ghi nhận lượt bấm quảng cáo (gửi bằng sendBeacon, không làm chậm việc mở link)."""
+    data = request.get_json(silent=True) or {}
+    key, kind, slot = data.get("key"), data.get("kind"), data.get("slot")
+    ip = request.remote_addr or "unknown"
+    now = time.time()
+    with lock:
+        arr = [t for t in ad_hits.get(ip, []) if now - t < RATE_WINDOW]
+        ok = len(arr) < 120
+        if ok:
+            arr.append(now)
+        ad_hits[ip] = arr
+    if ok and key in {d["key"] for d in _PROMO_DEFS} and kind in _AD_KINDS and slot in _AD_SLOTS:
+        with lock:
+            ad_clicks[(key, kind, slot)] = ad_clicks.get((key, kind, slot), 0) + 1
+        print(f"AD_CLICK {key} {kind} {slot}", flush=True)
+    return ("", 204)
+
+
+@app.get("/thong-ke-quang-cao")
+def ad_stats():
+    tok = request.args.get("token", "")
+    if not ADMIN_TOKEN or not hmac.compare_digest(tok.encode(), ADMIN_TOKEN.encode()):
+        abort(404)
+    with lock:
+        rows = sorted(ad_clicks.items())
+    names = {"site": "Xem sản phẩm", "zalo": "Zalo", "tel": "Gọi điện"}
+    slots = {"topbar": "Thanh trên cùng", "banner": "Banner", "card": "Thẻ (điện thoại)", "tool": "Trong lúc tải"}
+    body = "".join(f"<tr><td>{k.upper()}</td><td>{names[kd]}</td><td>{slots[sl]}</td><td>{n}</td></tr>" for (k, kd, sl), n in rows)
+    total = {}
+    for (k, kd, sl), n in rows:
+        total[k] = total.get(k, 0) + n
+    tot = "".join(f"<li><b>{k.upper()}</b>: {n} lượt bấm</li>" for k, n in sorted(total.items())) or "<li>Chưa có lượt bấm nào.</li>"
+    html = ("<!doctype html><meta charset=utf-8><meta name=robots content=noindex><title>Thống kê quảng cáo</title>"
+            "<body style='font:16px/1.6 system-ui;max-width:720px;margin:32px auto;padding:0 16px'>"
+            "<h1>Thống kê lượt bấm quảng cáo</h1><ul>" + tot + "</ul>"
+            "<table border=1 cellpadding=8 cellspacing=0 style='border-collapse:collapse;width:100%'>"
+            "<tr><th>Thương hiệu</th><th>Nút</th><th>Vị trí</th><th>Lượt</th></tr>" + body + "</table>"
+            "<p style='color:#666'>Số liệu tính từ lần khởi động gần nhất của máy chủ. Mỗi lượt bấm cũng có một dòng AD_CLICK trong Logs của Render.</p>")
+    resp = Response(html, mimetype="text/html")
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
+
+
 @app.get("/robots.txt")
 def robots():
-    body = f"User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: {request.url_root}sitemap.xml\n"
+    body = f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /thong-ke-quang-cao\nSitemap: {request.url_root}sitemap.xml\n"
     return Response(body, mimetype="text/plain")
 
 
@@ -1075,15 +1167,36 @@ def robots():
 def sitemap():
     paths = [p["slug"] for p in PLATFORMS.values()] + [t["slug"] for t in TOOL_PAGES.values()] + LEGAL_PATHS + ["/huong-dan/" + t["slug"] for t in TUTORIALS]
     root = request.url_root.rstrip("/")
-    items = "".join(f"<url><loc>{root}{p}</loc></url>" for p in paths)
+    from xml.sax.saxutils import escape
+    items = "".join(f"<url><loc>{escape(root + p)}</loc></url>" for p in dict.fromkeys(paths))
     xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>'
     return Response(xml, mimetype="application/xml")
 
 
+@app.errorhandler(404)
+def not_found(_error):
+    return render_template("error.html", code=404, heading="Không tìm thấy trang",
+                           message="Địa chỉ bạn truy cập không tồn tại hoặc đã được thay đổi."), 404
+
+
+@app.errorhandler(500)
+def server_error(_error):
+    return render_template("error.html", code=500, heading="Hệ thống đang gặp sự cố",
+                           message="Vui lòng thử lại sau ít phút. Nếu lỗi tiếp diễn, hãy liên hệ với chúng tôi."), 500
+
+
 @app.after_request
 def security_headers(resp):
+    # Headers an toàn cơ bản; HSTS chỉ bật khi request thực sự chạy HTTPS.
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if request.is_secure:
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    if request.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-store")
     return resp
 
 
